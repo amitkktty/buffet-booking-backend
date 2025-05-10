@@ -1,0 +1,134 @@
+import mongoose from "mongoose";
+import { v4 as uuidv4 } from "uuid";
+
+const bookingSchema = new mongoose.Schema({
+  id: {
+    // SB= shantilal Buffet
+    type: String,
+    default: `SB-${uuidv4()}`,
+  },
+  socketId: {
+    type: String,
+  },
+  branchId: {
+    type: String,
+  },
+  fullName: {
+    type: String,
+    required: true,
+  },
+  phone: {
+    type: String,
+    required: true,
+  },
+  isInfoCompleted: {
+    type: Boolean,
+    default: false,
+  },
+  email: {
+    type: String,
+  },
+  location: {
+    type: String,
+  },
+  bookingPurpose: {
+    type: String,
+  },
+  adult: {
+    type: Number,
+  },
+  child: {
+    type: Number,
+  },
+  bookingDate: {
+    type: Date,
+  },
+  timeSlot: {
+    type: String,
+  },
+  bookDate: {
+    type: Date,
+    default: Date.now,
+  },
+  otp: {
+    type: String,
+  },
+  otpVerified: {
+    type: Boolean,
+    default: false,
+  },
+  isOnline: {
+    type: Boolean,
+    required: true,
+    default: false,
+  },
+  payment: {
+    amount: {
+      type: Number,
+      default: 0
+    },
+    status: {
+      type: String,
+      enum: ["pending", "success", "failed"],
+      default: "pending",
+    },
+    txnId: {
+      type: String,
+      required: function () {
+        return this.isOnline;
+      },
+      default: null,
+    },
+    paidAmount: {
+      type: Number,
+      required: function () {
+        return !this.isOnline;
+      },
+      default: 0,
+    },
+    dueAmount: {
+      type: Number,
+      default: 0,
+    },
+  },
+  isBookingConfirmed: {
+    type: Boolean,
+    default: false,
+  },
+});
+bookingSchema.pre("save", function (next) {
+  if (!this.isOnline) {
+    const total = this.payment.amount || 0;
+    const paid = this.payment.paidAmount || 0;
+    this.payment.dueAmount = total - paid;
+  }
+  else {
+     this.payment.paidAmount = 0;
+  }
+  next();
+});
+bookingSchema.pre("save", function (next) {
+  const requiredFields = [
+    this.fullName,
+    this.phone,
+    this.email,
+    this.bookingPurpose,
+    this.bookingDate,
+    this.adult,
+    this.otpVerified,
+    this.timeSlot,
+    this.payment.amount,
+    this.branchId,
+  ];
+  const allFilled = requiredFields.every((field) => {
+  if (typeof field === "string") {
+    return field.trim() !== "";
+  }
+  return field !== null && field !== undefined;
+});
+
+  this.isInfoCompleted = allFilled;
+  next();
+});
+
+export default mongoose.model("Booking", bookingSchema);

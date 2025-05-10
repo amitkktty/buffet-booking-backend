@@ -2,6 +2,7 @@ import express from 'express';
 import dotenv from 'dotenv';
 import connectDB from './config/db.js';
 import cors from 'cors';
+import bookingRoute from './routes/bookingRoute.js'
 
 // Routes
 import authRoutes from './routes/auth.route.js';
@@ -14,6 +15,8 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// routes
+app.use('/api/booking', bookingRoute);
 app.use('/api/auth', authRoutes);
 app.use('/api/branches', branchRoutes);
 
