@@ -1,8 +1,8 @@
-const jwt = require("jsonwebtoken");
-const User = require("../models/User");
+import jwt from "jsonwebtoken";
+import User from "../models/User.js";
 
 // Middleware to check token and attach user
-exports.authenticate = async (req, res, next) => {
+export const authenticate = async (req, res, next) => {
   const token = req.header("Authorization")?.replace("Bearer ", "");
   if (!token) return res.status(401).json({ error: "No token provided" });
 
@@ -19,7 +19,7 @@ exports.authenticate = async (req, res, next) => {
 };
 
 // Middleware to authorize roles
-exports.authorize = (...allowedRoles) => {
+export const authorize = (...allowedRoles) => {
   return (req, res, next) => {
     if (!req.user || !allowedRoles.includes(req.user.role)) {
       return res.status(403).json({ error: "Forbidden" });

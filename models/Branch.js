@@ -1,5 +1,5 @@
-const mongoose = require("mongoose");
-const { v4: uuidv4 } = require("uuid");
+import mongoose from 'mongoose';
+import { v4 as uuidv4 } from 'uuid';
 
 const slotSchema = new mongoose.Schema({
   time: String,             // e.g., "12:00 PM - 2:00 PM"
@@ -15,7 +15,7 @@ const branchSchema = new mongoose.Schema({
     unique: true,
   },
   name: { type: String, required: true },               // Branch Name
-  authorizedPerson: { type: String, required: true },   // Autho. Person
+  authorizedPerson: { type: String, required: true },   // Authorized Person
   address: { type: String, required: true },
   locality: String,
   city: String,
@@ -28,4 +28,4 @@ const branchSchema = new mongoose.Schema({
   slots: [slotSchema],          // Array of time slots
 });
 
-module.exports = mongoose.model("Branch", branchSchema);
+export default mongoose.model('Branch', branchSchema); // Use ES6 export

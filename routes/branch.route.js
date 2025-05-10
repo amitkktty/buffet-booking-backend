@@ -1,12 +1,14 @@
-const express = require("express");
-const router = express.Router();
-const {
+import express from 'express';
+import {
   createBranch,
   getBranches,
   updateBranchSlots,
-  getBranchByUUID,  // Added the route to fetch branch by UUID
-} = require("../controllers/branchController");
-const { authenticate, authorize } = require("../middleware/auth");
+  getBranchByUUID, // Fetch branch by UUID
+} from '../controllers/branchController.js';
+
+import { authenticate, authorize } from '../middleware/auth.js';
+
+const router = express.Router();
 
 // Super Admin creates branch
 router.post("/", authenticate, authorize("super_admin"), createBranch);
@@ -20,5 +22,5 @@ router.get("/:branchUUID", authenticate, getBranchByUUID);  // Fetch branch by U
 // Branch admin or super admin can update slots
 router.put("/:branchUUID/slots", authenticate, authorize("super_admin", "branch_admin"), updateBranchSlots);
 
-module.exports = router;
-
+// Use export default instead of module.exports
+export default router;

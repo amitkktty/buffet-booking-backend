@@ -1,7 +1,7 @@
-const Branch = require("../models/Branch");
+import Branch from "../models/Branch.js";
 
 // CREATE a new branch (super admin only)
-exports.createBranch = async (req, res) => {
+export const createBranch = async (req, res) => {
   try {
     const { name, authorizedPerson, address, locality, city, state, pin, contact, email, password, mapLink, slots } = req.body;
 
@@ -29,7 +29,7 @@ exports.createBranch = async (req, res) => {
 };
 
 // GET all branches
-exports.getBranches = async (req, res) => {
+export const getBranches = async (req, res) => {
   try {
     const branches = await Branch.find();
     res.json(branches);
@@ -39,7 +39,7 @@ exports.getBranches = async (req, res) => {
 };
 
 // GET a branch by UUID (instead of ID)
-exports.getBranchByUUID = async (req, res) => {
+export const getBranchByUUID = async (req, res) => {
   try {
     const { branchUUID } = req.params;
 
@@ -57,7 +57,7 @@ exports.getBranchByUUID = async (req, res) => {
 };
 
 // UPDATE branch slots (used by admins)
-exports.updateBranchSlots = async (req, res) => {
+export const updateBranchSlots = async (req, res) => {
   try {
     const { branchUUID } = req.params;  // Use branchUUID instead of _id
     const { slots } = req.body;
@@ -80,7 +80,7 @@ exports.updateBranchSlots = async (req, res) => {
 };
 
 // DELETE a branch (used by super admin)
-exports.deleteBranch = async (req, res) => {
+export const deleteBranch = async (req, res) => {
   try {
     const { branchUUID } = req.params;
 

@@ -1,11 +1,11 @@
-const express = require('express');
-const dotenv = require('dotenv');
-const connectDB = require('./config/db');
-const cors = require('cors');
+import express from 'express';
+import dotenv from 'dotenv';
+import connectDB from './config/db.js';
+import cors from 'cors';
 
 // Routes
-const authRoutes = require('./routes/auth.route.js');
-const branchRoutes = require("./routes/branch.route.js");
+import authRoutes from './routes/auth.route.js';
+import branchRoutes from './routes/branch.route.js';
 
 dotenv.config();
 connectDB();
@@ -14,8 +14,8 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-app.use("/api/auth", authRoutes);
-app.use("/api/branches", branchRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/branches', branchRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
