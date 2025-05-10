@@ -6,7 +6,6 @@ const cors = require('cors');
 // Routes
 const authRoutes = require('./routes/auth.route.js');
 const branchRoutes = require("./routes/branch.route.js");
-const bookingRoutes = require("./routes/booking.route.js");
 
 dotenv.config();
 connectDB();
@@ -17,7 +16,6 @@ app.use(express.json());
 
 app.use("/api/auth", authRoutes);
 app.use("/api/branches", branchRoutes);
-app.use("/api/bookings", bookingRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
