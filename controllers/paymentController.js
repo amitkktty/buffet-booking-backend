@@ -6,6 +6,9 @@ import Booking from "../models/userBooking.js";
 export const createOrder = async (req, res) => {
   try {
     const { amount } = req.body; // amount in INR
+    if (!amount || amount <= 0) {
+      return res.status(400).json({ success: false, message: "Invalid amount" });
+    }
 
     const options = {
       amount: amount * 100, // Convert to paisa
@@ -13,12 +16,38 @@ export const createOrder = async (req, res) => {
       receipt: `rcpt_${Math.floor(Math.random() * 10000)}`,
     };
 
+    // Log the options to ensure they're correct
+    console.log("Order options:", options);
+
     const order = await razorpay.orders.create(options);
+
+    // Log the response from Razorpay
+    console.log("Razorpay Order Created:", order);
+
     res.status(200).json({ success: true, order });
-  } catch (err) {
-    res.status(500).json({ success: false, message: "Order creation failed", error: err.message });
+  } 
+  catch (err) 
+  {
+  console.error("Order creation failed:", err);
+
+  if (err.error) {
+    return res.status(400).json({
+      success: false,
+      message: "Razorpay order creation failed",
+      error: err.error.description || err.message,
+    });
   }
+
+  return res.status(500).json({
+    success: false,
+    message: "Order creation failed",
+    error: err.message,
+    stack: err.stack,
+  });
+ }
+
 };
+
 
 // Step B: Verify Payment
 export const verifyPayment = async (req, res) => {
