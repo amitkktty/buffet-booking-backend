@@ -4,9 +4,12 @@ import connectDB from './config/db.js';
 import cors from 'cors';
 import bookingRoute from './routes/bookingRoute.js'
 
+
+
 // Routes
 import authRoutes from './routes/auth.route.js';
 import branchRoutes from './routes/branch.route.js';
+import paymentRoutes from "./routes/payment.route.js";
 
 dotenv.config();
 connectDB();
@@ -19,6 +22,7 @@ app.use(express.json());
 app.use('/api/booking', bookingRoute);
 app.use('/api/auth', authRoutes);
 app.use('/api/branches', branchRoutes);
+app.use("/api/payment", paymentRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));

@@ -7,7 +7,7 @@ export const register = async (req, res) => {
   const { name, email, password, role, branchUUID } = req.body;
 
   try {
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword=  await bcrypt.hash(password, 10);
 
     const user = new User({ 
       name, 
