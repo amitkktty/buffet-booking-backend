@@ -13,7 +13,7 @@ const bookingSchema = new mongoose.Schema({
   branchId: {
     type: String,
   },
-  Name: {
+  fullName: {
     type: String,
     required: true,
   },
