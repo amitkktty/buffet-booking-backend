@@ -13,7 +13,11 @@ dotenv.config();
 connectDB();
 
 const app = express();
-app.use(cors());
+// app.use(cors());
+app.use(cors({
+  origin: 'http://localhost:5173',
+  credentials: true, // If you're using cookies or authentication headers
+}));
 app.use(express.json());
 
 // routes
