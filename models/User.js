@@ -1,13 +1,32 @@
 import mongoose from "mongoose";
+import { v4 as uuidv4 } from "uuid";
+
 
 const userSchema = new mongoose.Schema({
-  name: String,
-  email: { type: String, unique: true },
-  password: String,
-  role: { type: String, enum: ['super_admin', 'branch_admin'], default: 'branch_admin' },
-
-  // Change from ObjectId to String for branchUUID
-  branchUUID: { type: String, default: null, ref: 'Branch' }, 
+   id: {
+    type: String,
+    default: `User-${uuidv4()}`,
+  },
+  userPhoto: {
+    type: String
+  },
+  userName: {
+    type: String,
+    required: true
+  },
+  userPhone: {
+    type: String,
+    required: true
+  },
+  userEmail: {
+    type: String
+  },
+  userAddress: {
+    type: String
+  },
+  userPassword: {
+    type: String
+  },
 });
 
 const User = mongoose.model('User', userSchema);

@@ -13,7 +13,7 @@ const bookingSchema = new mongoose.Schema({
   branchId: {
     type: String,
   },
-  fullName: {
+  Name: {
     type: String,
     required: true,
   },
@@ -97,16 +97,26 @@ const bookingSchema = new mongoose.Schema({
   },
 });
 bookingSchema.pre("save", function (next) {
+  const total = this.payment.amount || 0;
+  const paid = this.payment.paidAmount || 0;
+
   if (!this.isOnline) {
-    const total = this.payment.amount || 0;
-    const paid = this.payment.paidAmount || 0;
+    // For offline payments
+    this.payment.status = "success";
     this.payment.dueAmount = total - paid;
-  }
-  else {
-     this.payment.paidAmount = 0;
+  } else {
+    // For online payments
+    if (this.payment.status === "success") {
+      this.payment.paidAmount = total;
+      this.payment.dueAmount = 0;
+    } else {
+      this.payment.paidAmount = 0;
+      this.payment.dueAmount = total;
+    }
   }
   next();
 });
+
 bookingSchema.pre("save", function (next) {
   const requiredFields = [
     this.fullName,
