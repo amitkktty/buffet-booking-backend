@@ -4,12 +4,8 @@ import connectDB from './config/db.js';
 import cors from 'cors';
 
 // Routes
-import bookingRoute from './routes/bookingRoute.js'
-
-
-
-// Routes
 import authRoutes from './routes/auth.route.js';
+import bookingRoute from './routes/bookingRoute.js'
 import branchRoutes from './routes/branch.route.js';
 import paymentRoutes from "./routes/payment.route.js";
 import userRoute from './routes/userRoutes.js';

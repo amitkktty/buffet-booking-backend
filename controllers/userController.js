@@ -1,4 +1,4 @@
-import User from "../models/user.js";
+import UserModel from "../models/userRegister.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
@@ -12,7 +12,7 @@ export const registerUser = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(userPassword, 10);
 
-    const newUser = new User({
+    const newUser = new UserModel({
       userName,
       userPhone,
       userEmail,

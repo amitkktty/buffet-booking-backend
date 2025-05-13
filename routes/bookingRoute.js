@@ -7,14 +7,18 @@ import {
     deleteBooking,
     updateBooking 
 } from "../controllers/bookingController.js";
+import { 
+    authenticate, 
+    authorize 
+} from "../middleware/auth.js";
 const router = express.Router();
 
-router.post('/partial',partialBooking);
-router.post('/', createBooking);
-router.get('/', getAllBooking);
-router.get('/:id', getBookingById);
-router.delete('/:id', deleteBooking);
-router.put('/', updateBooking);
+router.post('/partial',authenticate, partialBooking);
+router.post('/', authenticate, createBooking);
+router.get('/', authenticate,authorize('admin'), getAllBooking);
+router.get('/:id',authenticate, authorize('admin'), getBookingById);
+router.delete('/:id',authenticate,authorize('admin'), deleteBooking);
+router.put('/',authenticate, authorize('admin'), updateBooking);
 
 
 export default router;

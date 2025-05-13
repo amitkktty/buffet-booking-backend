@@ -1,39 +1,40 @@
-import mongoose from "mongoose";
-import { v4 as uuidv4 } from "uuid";
+import mongoose from 'mongoose';
 
 const userSchema = new mongoose.Schema({
-  id: {
-    type: String,
-    default: () => `User-${uuidv4()}`,
-  },
-  userPhoto: String,
-  userName: {
+  name: {
     type: String,
     required: true,
+    trim: true
   },
-  userPhone: {
+
+  email: {
     type: String,
     required: true,
     unique: true,
+    lowercase: true,
+    trim: true
   },
-  userEmail: { 
+
+  password: {
     type: String,
-    required:true,
-    unique: true
+    required: true
   },
-  userAddress: { 
-    type: String
-  },
-  userPassword: {
-    type: String,
-    required: true,
-  },
+
   role: {
     type: String,
-    enum: ["user", "admin"],
-    default: "user",
+    required: true,
+    enum: ['admin', 'branch_admin', 'user'], 
   },
+
+  branchUUID: {
+    type: String,
+    default: null
+  }
+
+}, {
+  timestamps: true
 });
 
-const User = mongoose.model("User", userSchema);
+const User = mongoose.model('User', userSchema);
+
 export default User;

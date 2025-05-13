@@ -16,8 +16,8 @@ import {
 
 const router = express.Router();
 
-router.post("/register", registerUser);
-router.post("/login", loginUser);
+router.post("/register",authenticate, registerUser);
+router.post("/login",authenticate, loginUser);
 router.put("/update", authenticate, updateUser);
 router.get("/admin", authenticate, authorize("admin"), getAdminData);
 

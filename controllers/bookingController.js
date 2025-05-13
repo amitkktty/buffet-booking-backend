@@ -1,6 +1,7 @@
 import Booking from '../models/userBooking.js';
 import {v4 as uuidv4} from "uuid";
 
+
 // partial booking
 export const partialBooking = async(req, res) => {
    const {fullName, phone} = req.body;
