@@ -31,7 +31,7 @@ export const createBooking = async (req, res) => {
     otp,
     isOnline,
     payment,
-    branchId,
+    branchUUID,
   } = req.body;
 
   try {
@@ -48,7 +48,7 @@ export const createBooking = async (req, res) => {
       otp,
       isOnline,
       payment,
-      branchId,
+      branchUUID,
     });
 
     await booking.save();

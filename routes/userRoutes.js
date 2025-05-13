@@ -10,16 +10,15 @@ import {
 } from "../controllers/userController.js";
 
 import { 
-    authenticate, 
-    authorize 
-} from "../middleware/auth.js";
+    authenticate
+} from "../middleware/authenticate.js";
 
 const router = express.Router();
 
 router.post("/register",authenticate, registerUser);
 router.post("/login",authenticate, loginUser);
 router.put("/update", authenticate, updateUser);
-router.get("/admin", authenticate, authorize("admin"), getAdminData);
+router.get("/admin", authenticate, getAdminData);
 
 
 router.delete("/", deleteUser);
