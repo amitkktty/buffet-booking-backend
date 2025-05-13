@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import User from "../models/User.js";
+import User from "../models/user.js";
 
 // Middleware to check token and attach user
 export const authenticate = async (req, res, next) => {

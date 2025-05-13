@@ -12,6 +12,7 @@ import bookingRoute from './routes/bookingRoute.js'
 import authRoutes from './routes/auth.route.js';
 import branchRoutes from './routes/branch.route.js';
 import paymentRoutes from "./routes/payment.route.js";
+import userRoute from './routes/userRoutes.js';
 
 dotenv.config();
 connectDB();
@@ -21,6 +22,7 @@ app.use(cors());
 app.use(express.json());
 
 // routes
+app.use('/api/user', userRoute);
 app.use('/api/booking', bookingRoute);
 app.use('/api/auth', authRoutes);
 app.use('/api/branches', branchRoutes);

@@ -1,47 +1,39 @@
 import mongoose from "mongoose";
-import bcrypt from "bcryptjs";
 import { v4 as uuidv4 } from "uuid";
 
-
 const userSchema = new mongoose.Schema({
-   id: {
+  id: {
     type: String,
-    default: `User-${uuidv4()}`,
+    default: () => `User-${uuidv4()}`,
   },
-  userPhoto: {
-    type: String
-  },
+  userPhoto: String,
   userName: {
     type: String,
-    required: true
+    required: true,
   },
   userPhone: {
     type: String,
-    required: true
+    required: true,
+    unique: true,
   },
-  userEmail: {
-    type: String
+  userEmail: { 
+    type: String,
+    required:true,
+    unique: true
   },
-  userAddress: {
+  userAddress: { 
     type: String
   },
   userPassword: {
-    type: String
+    type: String,
+    required: true,
+  },
+  role: {
+    type: String,
+    enum: ["user", "admin"],
+    default: "user",
   },
 });
 
-userSchema.pre('save', async function (next) {
-  if (!this.isModified('userPassword')) return next();
-
-  try {
-    const salt = await bcrypt.genSalt(10); 
-    this.userPassword = await bcrypt.hash(this.userPassword, salt); 
-    next();
-  } catch (error) {
-    next(error);
-  }
-});
-
-const User = mongoose.model('User', userSchema);
-
-export default User; 
+const User = mongoose.model("User", userSchema);
+export default User;
