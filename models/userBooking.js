@@ -1,71 +1,61 @@
+// models/Booking.js
 import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
 
 const bookingSchema = new mongoose.Schema({
   id: {
-    // SB= shantilal Buffet
     type: String,
-    default: `SB-${uuidv4()}`,
+    default: () => `SB-${uuidv4()}`, // Prevent static value at compile time
   },
-  socketId: {
+
+  socketId: String,
+
+  // Using branchUUID instead of ObjectId reference
+  branchUUID: {
     type: String,
+    required: true,
   },
-  branchId: {
-    type: String,
-  },
+
   fullName: {
     type: String,
     required: true,
   },
+
   phone: {
     type: String,
     required: true,
   },
-  isInfoCompleted: {
-    type: Boolean,
-    default: false,
-  },
-  email: {
-    type: String,
-  },
-  location: {
-    type: String,
-  },
-  bookingPurpose: {
-    type: String,
-  },
-  adult: {
-    type: Number,
-  },
-  child: {
-    type: Number,
-  },
-  bookingDate: {
-    type: Date,
-  },
-  timeSlot: {
-    type: String,
-  },
+
+  email: String,
+  location: String,
+  bookingPurpose: String,
+  adult: Number,
+  child: Number,
+
+  bookingDate: Date,
+  timeSlot: String,
+
   bookDate: {
     type: Date,
     default: Date.now,
   },
-  otp: {
-    type: String,
-  },
+
+  otp: String,
   otpVerified: {
     type: Boolean,
     default: false,
   },
+
   isOnline: {
     type: Boolean,
     required: true,
     default: false,
   },
+
   payment: {
     amount: {
       type: Number,
-      default: 0
+      default: 0,
     },
     status: {
       type: String,
@@ -79,6 +69,12 @@ const bookingSchema = new mongoose.Schema({
       },
       default: null,
     },
+    razorpay_order_id: {
+      type: String,
+    },
+    razorpay_payment_id: {
+      type: String,
+    },
     paidAmount: {
       type: Number,
       required: function () {
@@ -91,22 +87,31 @@ const bookingSchema = new mongoose.Schema({
       default: 0,
     },
   },
+
   isBookingConfirmed: {
     type: Boolean,
     default: false,
   },
+
+  isInfoCompleted: {
+    type: Boolean,
+    default: false,
+  },
 });
+
+// 🔁 Auto-calculate dueAmount for offline payments
 bookingSchema.pre("save", function (next) {
   if (!this.isOnline) {
     const total = this.payment.amount || 0;
     const paid = this.payment.paidAmount || 0;
     this.payment.dueAmount = total - paid;
-  }
-  else {
-     this.payment.paidAmount = 0;
+  } else {
+    this.payment.paidAmount = 0;
   }
   next();
 });
+
+// ✅ Auto-check if all required info is completed
 bookingSchema.pre("save", function (next) {
   const requiredFields = [
     this.fullName,
@@ -118,14 +123,15 @@ bookingSchema.pre("save", function (next) {
     this.otpVerified,
     this.timeSlot,
     this.payment.amount,
-    this.branchId,
+    this.branchUUID,
   ];
+
   const allFilled = requiredFields.every((field) => {
-  if (typeof field === "string") {
-    return field.trim() !== "";
-  }
-  return field !== null && field !== undefined;
-});
+    if (typeof field === "string") {
+      return field.trim() !== "";
+    }
+    return field !== null && field !== undefined;
+  });
 
   this.isInfoCompleted = allFilled;
   next();
