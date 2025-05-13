@@ -1,92 +1,95 @@
-import razorpay from "../config/razorpayConfig.js";
 import crypto from "crypto";
+import Razorpay from "razorpay";
 import Booking from "../models/userBooking.js";
+import BranchSecret from "../models/BranchSecret.js"; // New schema
 
-// Step A: Create Razorpay Order
+// Step A: Create Razorpay Order (Per-Branch)
 export const createOrder = async (req, res) => {
   try {
-    const { amount } = req.body; // amount in INR
-    if (!amount || amount <= 0) {
-      return res.status(400).json({ success: false, message: "Invalid amount" });
+    const { amount, branchUUID } = req.body;
+
+    if (!amount || amount <= 0 || !branchUUID) {
+      return res.status(400).json({ success: false, message: "Invalid amount or branchUUID" });
     }
 
+    const branchSecret = await BranchSecret.findOne({ branchUUID });
+    if (!branchSecret) {
+      return res.status(404).json({ success: false, message: "Branch payment config not found" });
+    }
+
+    const razorpay = new Razorpay({
+      key_id: branchSecret.razorpayKey,
+      key_secret: branchSecret.razorpaySecret,
+    });
+
     const options = {
-      amount: amount * 100, // Convert to paisa
+      amount: amount * 100, // in paisa
       currency: "INR",
       receipt: `rcpt_${Math.floor(Math.random() * 10000)}`,
     };
 
-    // Log the options to ensure they're correct
-    console.log("Order options:", options);
-
     const order = await razorpay.orders.create(options);
 
-    // Log the response from Razorpay
-    console.log("Razorpay Order Created:", order);
-
-    res.status(200).json({ success: true, order });
-  } 
-  catch (err) 
-  {
-  console.error("Order creation failed:", err);
-
-  if (err.error) {
-    return res.status(400).json({
-      success: false,
-      message: "Razorpay order creation failed",
-      error: err.error.description || err.message,
+    res.status(200).json({
+      success: true,
+      order,
+      razorpayKey: branchSecret.razorpayKey,
     });
+  } catch (err) {
+    console.error("Order creation failed:", err);
+    res.status(500).json({ success: false, message: "Order creation failed", error: err.message });
   }
-
-  return res.status(500).json({
-    success: false,
-    message: "Order creation failed",
-    error: err.message,
-    stack: err.stack,
-  });
- }
-
 };
 
-
-// Step B: Verify Payment
+// Step B: Verify Payment Signature (Per-Branch)
 export const verifyPayment = async (req, res) => {
   try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, bookingData } = req.body;
+    const {
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
+      bookingData,
+      branchUUID,
+    } = req.body;
 
-    // Generate signature
+    if (!branchUUID) {
+      return res.status(400).json({ success: false, message: "Missing branchUUID" });
+    }
+
+    const branchSecret = await BranchSecret.findOne({ branchUUID });
+    if (!branchSecret) {
+      return res.status(404).json({ success: false, message: "Branch credentials not found" });
+    }
+
     const generatedSignature = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(razorpay_order_id + "|" + razorpay_payment_id)
+      .createHmac("sha256", branchSecret.razorpaySecret)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
       .digest("hex");
 
     if (generatedSignature !== razorpay_signature) {
       return res.status(400).json({ success: false, message: "Invalid signature" });
     }
 
-    // Find the booking and update payment info
     const updatedBooking = await Booking.findByIdAndUpdate(bookingData._id, {
       "payment.status": "success",
       "payment.txnId": razorpay_payment_id,
       "payment.paidAmount": bookingData.payment.amount,
-      "payment.dueAmount": 0, // Assuming full payment
+      "payment.dueAmount": 0,
       isOnline: true,
-      isBookingConfirmed: true,
     }, { new: true });
 
     if (!updatedBooking) {
       return res.status(404).json({ success: false, message: "Booking not found" });
     }
 
-    res.status(200).json({ success: true, message: "Payment verified & booking confirmed", booking: updatedBooking });
+    res.status(200).json({ success: true, message: "Payment verified", booking: updatedBooking });
   } catch (err) {
-    res.status(500).json({ success: false, message: "Payment verification failed", error: err.message });
+    console.error("Payment verification error:", err);
+    res.status(500).json({ success: false, message: "Verification failed", error: err.message });
   }
 };
 
-
-// Step C: for failed payments
-
+// Step C: Mark Payment as Failed
 export const markPaymentFailed = async (req, res) => {
   try {
     const { bookingId } = req.body;
@@ -105,4 +108,3 @@ export const markPaymentFailed = async (req, res) => {
     res.status(500).json({ success: false, message: "Server error" });
   }
 };
-

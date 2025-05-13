@@ -26,6 +26,7 @@ const branchSchema = new mongoose.Schema({
   password: String,             // If needed, hash it before save
   mapLink: String,
   slots: [slotSchema],          // Array of time slots
-});
+
+  });
 
 export default mongoose.model('Branch', branchSchema); // Use ES6 export

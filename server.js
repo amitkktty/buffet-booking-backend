@@ -22,7 +22,7 @@ app.use('/api/user', userRoute);
 app.use('/api/booking', bookingRoute);
 app.use('/api/auth', authRoutes);
 app.use('/api/branches', branchRoutes);
-app.use("/api/payment", paymentRoutes);
+app.use('/api/payment', paymentRoutes);
 
 
 const PORT = process.env.PORT || 5000;
