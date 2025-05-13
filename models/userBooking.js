@@ -5,53 +5,42 @@ import { v4 as uuidv4 } from "uuid";
 const bookingSchema = new mongoose.Schema({
   id: {
     type: String,
-    default: () => `SB-${uuidv4()}`, // Prevent static value at compile time
+    default: () => `SB-${uuidv4()}`,
   },
-
   socketId: String,
-
-  // Using branchUUID instead of ObjectId reference
   branchUUID: {
     type: String,
     required: true,
   },
-
   fullName: {
     type: String,
     required: true,
   },
-
   phone: {
     type: String,
     required: true,
   },
-
   email: String,
   location: String,
   bookingPurpose: String,
   adult: Number,
   child: Number,
-
   bookingDate: Date,
   timeSlot: String,
-
   bookDate: {
     type: Date,
     default: Date.now,
   },
-
   otp: String,
   otpVerified: {
     type: Boolean,
     default: false,
   },
-
   isOnline: {
     type: Boolean,
     required: true,
     default: false,
   },
-
   payment: {
     amount: {
       type: Number,
@@ -87,26 +76,32 @@ const bookingSchema = new mongoose.Schema({
       default: 0,
     },
   },
-
   isBookingConfirmed: {
     type: Boolean,
     default: false,
   },
-
   isInfoCompleted: {
     type: Boolean,
     default: false,
   },
 });
 
-// 🔁 Auto-calculate dueAmount for offline payments
+// 🔁 Auto-calculate dueAmount and paidAmount logic
 bookingSchema.pre("save", function (next) {
+  const total = this.payment.amount || 0;
+  const paid = this.payment.paidAmount || 0;
+
   if (!this.isOnline) {
-    const total = this.payment.amount || 0;
-    const paid = this.payment.paidAmount || 0;
+    this.payment.status = "success";
     this.payment.dueAmount = total - paid;
   } else {
-    this.payment.paidAmount = 0;
+    if (this.payment.status === "success") {
+      this.payment.paidAmount = total;
+      this.payment.dueAmount = 0;
+    } else {
+      this.payment.paidAmount = 0;
+      this.payment.dueAmount = total;
+    }
   }
   next();
 });
