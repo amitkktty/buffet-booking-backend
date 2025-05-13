@@ -16,7 +16,7 @@ const router = express.Router();
 router.post("/", authenticate, authorize("super_admin"), createBranch);
 
 // Anyone logged in can view branches
-router.get("/", authenticate, getBranches);
+router.get("/", getBranches);
 
 //to get only name and ontact of branches
 router.get(
