@@ -106,7 +106,7 @@ export const getBookingById = async (req, res) => {
     if (!booking) {
       return res.status(404).json({message: "Booking not found" });
     }
-    res.status(200).json({message:"booking fetched successfully by ID",data: booking });
+    res.status(200).json({message:"booking fetched successfully by ID", data: booking });
   } catch (error) {
     res.status(500).json({messag:"Unable to get booking by ID", error});
   }
