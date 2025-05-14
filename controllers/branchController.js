@@ -93,11 +93,14 @@ export const getAvailableSlotsByBranchUUID = async (req, res) => {
   try {
     const { branchUUID } = req.params; // Extract branchUUID from request params
 
+    console.log('branchesSlotsCheck')
     // Find branch by UUID and return only the 'slots' field
     const branch = await Branch.findOne(
-      { branchUUID: branchUUID },
+      { branchUUID: '05684cb9-e512-4ffa-97b8-b892fe13c11b/slots' },
       { slots: 1 } // We only need the slots field
     );
+    // console.log('branchesSlotsCheck1',branch)
+
 
     if (!branch) {
       return res.status(404).json({ message: "Branch not found." });

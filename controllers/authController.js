@@ -14,7 +14,7 @@ export const register = async (req, res) => {
       email, 
       password: hashedPassword, 
       role, 
-      branchUUID: role === 'branch_admin' ? branchUUID : null 
+      branchUUID: role === 'restaurant' ? branchUUID : null 
     });
 
     await user.save();

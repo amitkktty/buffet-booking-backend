@@ -13,7 +13,7 @@ import { authenticate, authorize } from "../middleware/auth.js";
 const router = express.Router();
 
 // Super Admin creates branch
-router.post("/", authenticate, authorize("super_admin"), createBranch);
+router.post("/", authenticate, authorize("admin"), createBranch);
 
 // Anyone logged in can view branches
 router.get("/", getBranches);
@@ -22,7 +22,7 @@ router.get("/", getBranches);
 router.get(
   "/branches/basic-info",
   authenticate,
-  authorize("super_admin", "branch_admin"),
+  authorize("admin", "restaurant"),
   getAllBranchesBasicInfo
 );
 
@@ -35,7 +35,7 @@ router.get("/branches/:branchUUID/slots", getAvailableSlotsByBranchUUID);
 router.put(
   "/:branchUUID/slots",
   authenticate,
-  authorize("super_admin", "branch_admin"),
+  authorize("admin", "restaurant"),
   updateBranchSlots
 );
 
