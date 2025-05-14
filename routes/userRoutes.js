@@ -21,8 +21,8 @@ router.put("/update", authenticate, updateUser);
 router.get("/admin", authenticate, getAdminData);
 
 
-router.delete("/", deleteUser);
-router.get("/", getAllUser);
-router.get("/:id", getAllUserById);
+router.delete("/",authenticate, deleteUser);
+router.get("/",authenticate, getAllUser);
+router.get("/:id",authenticate, getAllUserById);
 
 export default router;
