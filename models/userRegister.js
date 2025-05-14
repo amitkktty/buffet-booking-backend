@@ -6,30 +6,37 @@ const userModelSchema = new mongoose.Schema({
     type: String,
     default: () => `User-${uuidv4()}`,
   },
-  userPhoto:{
+  photo:{
     String
   },
-  userName: {
+  name: {
+    type: String,
+    required: true
+  },
+  phone: {
     type: String,
     required: true,
-  },
-  userPhone: {
-    type: String,
-    required: true,
-    unique: true,
-  },
-  userEmail: { 
-    type: String,
-    required:true,
     unique: true
   },
-  userAddress: { 
+  email: { 
+    type: String
+  
+  },
+  address: { 
     type: String
   },
-  userPassword: {
-    type: String,
-    required: true,
+  password: {
+    type: String
   },
+newPassword: {
+  type: String
+},
+  resetCode: {
+   type: Number
+  },
+resetCodeExpire: {
+  type: Date
+},
   role: {
     type: String,
     enum: ["user", "admin"],

@@ -2,65 +2,118 @@ import UserModel from "../models/userRegister.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
-// register user
+// Register User
 export const registerUser = async (req, res) => {
   try {
-    const { userName, userPhone,  userPassword, userEmail} = req.body;
+    const { name, phone, password} = req.body;
 
-    const existingUser = await UserModel.findOne({ userPhone });
+    const existingUser = await UserModel.findOne({ phone });
     if (existingUser) return res.status(400).json({ error: "Phone already registered" });
 
-    const hashedPassword = await bcrypt.hash(userPassword, 10);
+    // If user didn't provide password, generate a random one
+    let plainPassword = password;
+    if (!plainPassword) {
+      plainPassword = `Pass-${Math.random().toString(36).slice(-4)}`;
+    }
+
+    const hashedPassword = await bcrypt.hash(plainPassword, 10);
 
     const newUser = new UserModel({
-      userName,
-      userPhone,
-      userEmail,
-      userPassword: hashedPassword,
+      name,
+      phone,
+      password: hashedPassword,
     });
 
     await newUser.save();
 
-    res.status(201).json({ message: "User registered", user: newUser });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+   res.status(201).json({ message: "User registered", user: newUser, generatedPassword: password ? undefined : plainPassword });
+
+  } catch (error) {
+    res.status(500).json({message: "User Not Registered", error});
   }
 };
+
 
 // login user
 export const loginUser = async (req, res) => {
   try {
-    const { userPhone, userPassword } = req.body;
+    const { phone, password } = req.body;
 
-    const user = await UserModel.findOne({ userPhone });
+    const user = await UserModel.findOne({ phone });
     if (!user) return res.status(404).json({ error: "User not found" });
 
-    const isMatch = await bcrypt.compare(userPassword, user.userPassword);
+    const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) return res.status(400).json({ error: "Invalid credentials" });
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: "1d" });
+    // const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET, { expiresIn: "1d" });
 
-    res.json({ message: "Login successful", token, user });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.json({ message: "Login successful", user });
+  } catch (error) {
+    res.status(500).json({message: "Login Unsuccessful", error: error.message} );
   }
 };
+
+// Send OTP
+export const sendResetCode = async (req, res) => {
+  try {
+    const { phone } = req.body;
+    const user = await UserModel.findOne({ phone });
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    const resetCode = Math.floor(100000 + Math.random() * 900000); // 6-digit code
+    user.resetCode = resetCode;
+    user.resetCodeExpire = Date.now() + 10 * 60 * 1000; // 10 min expiry
+    await user.save();
+
+    // In real app: Send this via SMS
+    res.json({ message: "Reset code sent to your phone", resetCode }); // Show resetCode for testing
+  } catch (error) {
+    res.status(500).json({ message:"Failed to send reset code", error });
+  }
+};
+
+// Reset Password
+export const resetPassword = async (req, res) => {
+  try {
+    const { phone, resetCode, newPassword } = req.body;
+
+    const user = await UserModel.findOne({ phone });
+    if (!user || user.resetCode !== parseInt(resetCode)) {
+      return res.status(400).json({ error: "Invalid or expired reset code" });
+    }
+
+    if (Date.now() > user.resetCodeExpire) {
+      return res.status(400).json({ error: "Reset code expired" });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    user.password = hashedPassword;
+    user.resetCode = undefined;
+    user.resetCodeExpire = undefined;
+    await user.save();
+
+    res.json({ message: "Password reset successful" });
+  } catch (error) {
+    res.status(500).json({ error: "Could not reset password", error });
+  }
+};
+
 
 // update user
 export const updateUser = async (req, res) => {
   try {
-    const userId = req.user._id;
+    const userId = req.user.id;
     const updatedData = req.body;
 
-    if (updatedData.userPassword) {
-      updatedData.userPassword = await bcrypt.hash(updatedData.userPassword, 10);
+    if (updatedData.password) {
+      updatedData.password = await bcrypt.hash(updatedData.password, 10);
     }
 
     const updatedUser = await UserModel.findByIdAndUpdate(userId, updatedData, { new: true });
 
     res.json({ message: "User updated", user: updatedUser });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
+  } catch (error) {
+    res.status(500).json({message: "Updation Failed", error });
   }
 };
 
@@ -73,15 +126,15 @@ export const getAdminData = (req, res) => {
 export const deleteUser = async(req, res) => {
   const { id } = req.params;
   try {
-    const userDelete = await UserModel.findOneAndDelete({id});
-    if (!User)
+    const userDelete = await UserModel.findOneAndDelete({ id });
+    if (!userDelete)
     {
-      return res.status(404),json({message: "User Not Found "});
+      return res.status(404).json({message: "User Not Found "});
     }
     res.status(200).json({message: "User Delete Successfully"});
     
   } catch (error) {
-    res.json({message: "Unable to delete User", error}); 
+    res.status(500).json({message: "Unable to delete User", error}); 
   }
 }
 
@@ -118,7 +171,7 @@ export const deleteUser = async(req, res) => {
     }
 
    
-    const totalUsers = await User.countDocuments(filter);
+    const totalUsers = await UserModel.countDocuments(filter);
 
     
     const users = await UserModel.find(filter)
@@ -145,8 +198,8 @@ export const deleteUser = async(req, res) => {
 export const getAllUserById = async (req, res) => {
   const { id } = req.params;
   try {
-    const allUser = await UserModel.findOne({id});
-    if(!User)
+    const allUser = await UserModel.findOne({ id });
+    if(!allUser)
     {
       return res.status(404).json({message: "Unable get User By ID"});
     }

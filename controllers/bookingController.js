@@ -76,6 +76,7 @@ const limitNum = parseInt(limit);
       { fullName: { $regex: search, $options: "i" } },
       { phone: { $regex: search, $options: "i" } },
       { email: { $regex: search, $options: "i" } },
+      
     ];
   }
   try {
@@ -137,5 +138,18 @@ export const updateBooking = async (req, res) => {
     res.status(200).json({message: "Booking updated successfully", booking});
   } catch (error) {
     res.status(500).json({message:"Unable to update booking", error});
+  }
+};
+
+
+export const getBookingsByBranch = async (req, res) => {
+  try {
+    const { branchUUID } = req.params;
+
+    const booking = await Booking.find({ branchUUID });
+
+    res.status(200).json({message: "Booking fetched successfully by ID", booking });
+  } catch (error) {
+    res.status(500).json({message: "Error fetching bookings", error});
   }
 };
