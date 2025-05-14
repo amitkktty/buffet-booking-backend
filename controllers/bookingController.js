@@ -4,11 +4,12 @@ import {v4 as uuidv4} from "uuid";
 
 // partial booking
 export const partialBooking = async(req, res) => {
-   const {fullName, phone} = req.body;
+   const {fullName, phone, email} = req.body;
   try {
     const booking = new Booking({
       fullName,
-      phone,  
+      phone, 
+      email,
     });
     await booking.save();
     res.status(201).json({message: "Partial Booking Created", booking})
