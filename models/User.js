@@ -1,6 +1,15 @@
 import mongoose from 'mongoose';
 
 const userSchema = new mongoose.Schema({
+<<<<<<< HEAD
+  name: String,
+  email: { type: String, unique: true },
+  password: String,
+  role: { type: String, enum: ['super_admin', 'branch_admin'], default: 'branch_admin' },
+
+  // UUID string reference instead of ObjectId
+  branchUUID: { type: String, default: null, ref: 'Branch' },
+=======
   name: {
     type: String,
     required: true,
@@ -23,7 +32,8 @@ const userSchema = new mongoose.Schema({
   role: {
     type: String,
     required: true,
-    enum: ['admin', 'branch_admin', 'user'], 
+    enum: ['admin', 'restaurant', 'user'], 
+    default:'user'
   },
 
   branchUUID: {
@@ -33,8 +43,10 @@ const userSchema = new mongoose.Schema({
 
 }, {
   timestamps: true
+>>>>>>> ec69ad846480aca49f733a68b9755b78e0959c4b
 });
 
 const User = mongoose.model('User', userSchema);
 
 export default User;
+

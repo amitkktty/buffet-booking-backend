@@ -9,12 +9,16 @@ export const createOrder = async (req, res) => {
     const { amount, branchUUID } = req.body;
 
     if (!amount || amount <= 0 || !branchUUID) {
-      return res.status(400).json({ success: false, message: "Invalid amount or branchUUID" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid amount or branchUUID" });
     }
 
     const branchSecret = await BranchSecret.findOne({ branchUUID });
     if (!branchSecret) {
-      return res.status(404).json({ success: false, message: "Branch payment config not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Branch payment config not found" });
     }
 
     const razorpay = new Razorpay({
@@ -37,7 +41,13 @@ export const createOrder = async (req, res) => {
     });
   } catch (err) {
     console.error("Order creation failed:", err);
-    res.status(500).json({ success: false, message: "Order creation failed", error: err.message });
+    res
+      .status(500)
+      .json({
+        success: false,
+        message: "Order creation failed",
+        error: err.message,
+      });
   }
 };
 
@@ -53,12 +63,16 @@ export const verifyPayment = async (req, res) => {
     } = req.body;
 
     if (!branchUUID) {
-      return res.status(400).json({ success: false, message: "Missing branchUUID" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Missing branchUUID" });
     }
 
     const branchSecret = await BranchSecret.findOne({ branchUUID });
     if (!branchSecret) {
-      return res.status(404).json({ success: false, message: "Branch credentials not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Branch credentials not found" });
     }
 
     const generatedSignature = crypto
@@ -67,25 +81,45 @@ export const verifyPayment = async (req, res) => {
       .digest("hex");
 
     if (generatedSignature !== razorpay_signature) {
-      return res.status(400).json({ success: false, message: "Invalid signature" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid signature" });
     }
 
-    const updatedBooking = await Booking.findByIdAndUpdate(bookingData._id, {
-      "payment.status": "success",
-      "payment.txnId": razorpay_payment_id,
-      "payment.paidAmount": bookingData.payment.amount,
-      "payment.dueAmount": 0,
-      isOnline: true,
-    }, { new: true });
+    const updatedBooking = await Booking.findByIdAndUpdate(
+      bookingData._id,
+      {
+        "payment.status": "success",
+        "payment.txnId": razorpay_payment_id,
+        "payment.paidAmount": bookingData.payment.amount,
+        "payment.dueAmount": 0,
+        isOnline: true,
+      },
+      { new: true }
+    );
 
     if (!updatedBooking) {
-      return res.status(404).json({ success: false, message: "Booking not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Booking not found" });
     }
 
-    res.status(200).json({ success: true, message: "Payment verified", booking: updatedBooking });
+    res
+      .status(200)
+      .json({
+        success: true,
+        message: "Payment verified",
+        booking: updatedBooking,
+      });
   } catch (err) {
     console.error("Payment verification error:", err);
-    res.status(500).json({ success: false, message: "Verification failed", error: err.message });
+    res
+      .status(500)
+      .json({
+        success: false,
+        message: "Verification failed",
+        error: err.message,
+      });
   }
 };
 
@@ -94,12 +128,18 @@ export const markPaymentFailed = async (req, res) => {
   try {
     const { bookingId } = req.body;
 
-    const updated = await Booking.findByIdAndUpdate(bookingId, {
-      "payment.status": "failed",
-    }, { new: true });
+    const updated = await Booking.findByIdAndUpdate(
+      bookingId,
+      {
+        "payment.status": "failed",
+      },
+      { new: true }
+    );
 
     if (!updated) {
-      return res.status(404).json({ success: false, message: "Booking not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Booking not found" });
     }
 
     res.json({ success: true, message: "Payment marked as failed" });

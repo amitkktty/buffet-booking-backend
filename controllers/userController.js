@@ -1,4 +1,8 @@
+<<<<<<< HEAD
+import User from "../models/User.js";
+=======
 import UserModel from "../models/userRegister.js";
+>>>>>>> ec69ad846480aca49f733a68b9755b78e0959c4b
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
