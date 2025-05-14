@@ -9,9 +9,14 @@ const bookingSchema = new mongoose.Schema({
   },
   socketId: String,
   branchUUID: {
+<<<<<<< HEAD
     type: String,
     required: true,
   }, 
+=======
+    type: String
+  },
+>>>>>>> ec69ad846480aca49f733a68b9755b78e0959c4b
   fullName: {
     type: String,
     required: true,

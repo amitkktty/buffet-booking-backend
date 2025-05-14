@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 import User from '../models/User.js'; // uppercase 'U'
+=======
+import User from '../models/User.js';
+>>>>>>> ec69ad846480aca49f733a68b9755b78e0959c4b
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
@@ -14,7 +18,7 @@ export const register = async (req, res) => {
       email, 
       password: hashedPassword, 
       role, 
-      branchUUID: role === 'branch_admin' ? branchUUID : null 
+      branchUUID: role === 'restaurant' ? branchUUID : null 
     });
 
     await user.save();
