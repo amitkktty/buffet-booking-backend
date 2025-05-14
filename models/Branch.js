@@ -2,9 +2,11 @@ import mongoose from 'mongoose';
 import { v4 as uuidv4 } from 'uuid';
 
 const slotSchema = new mongoose.Schema({
-  time: String,             // e.g., "12:00 PM - 2:00 PM"
-  totalTables: Number,
-  availableTables: Number,
+  branchId: { type: mongoose.Schema.Types.ObjectId, ref: 'Branch', required: true },
+  date: { type: Date, required: true },                      // Specific day
+  time: { type: String, required: true },                    // "12:00 PM - 2:00 PM"
+  totalTables: { type: Number, required: true },
+  availableTables: { type: Number, required: true },
 });
 
 // BranchSchema with all admin panel fields

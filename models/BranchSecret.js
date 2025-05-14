@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 
 const branchSecretSchema = new mongoose.Schema({
-  branchUUID: {
+  branchUUID:  {
     type: String,
     required: true,
     unique: true,

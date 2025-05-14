@@ -11,7 +11,7 @@ const bookingSchema = new mongoose.Schema({
   branchUUID: {
     type: String,
     required: true,
-  },
+  }, 
   fullName: {
     type: String,
     required: true,

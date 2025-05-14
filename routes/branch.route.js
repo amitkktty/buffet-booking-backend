@@ -13,23 +13,18 @@ import { authenticate, authorize } from "../middleware/auth.js";
 const router = express.Router();
 
 // Super Admin creates branch
-router.post("/", authenticate, authorize("super_admin"), createBranch);
+router.post("/", createBranch);
 
 // Anyone logged in can view branches
-router.get("/", authenticate, getBranches);
+router.get("/", getBranches);
 
-//to get only name and ontact of branches
-router.get(
-  "/branches/basic-info",
-  authenticate,
-  authorize("super_admin", "branch_admin"),
-  getAllBranchesBasicInfo
-);
+//to get only name and contact of branches
+router.get("/basic-info", getAllBranchesBasicInfo);
 
 // Get a branch by UUID
-router.get("/:branchUUID", authenticate, getBranchByUUID); // Fetch branch by UUID
+router.get("/:branchUUID", getBranchByUUID); // Fetch branch by UUID
 
-router.get("/branches/:branchUUID/slots", getAvailableSlotsByBranchUUID);
+router.get("/:branchUUID/slots", getAvailableSlotsByBranchUUID);
 
 // Branch admin or super admin can update slots
 router.put(

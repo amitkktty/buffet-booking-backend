@@ -2,19 +2,21 @@ import Booking from '../models/userBooking.js';
 import {v4 as uuidv4} from "uuid";
 
 // partial booking
-export const partialBooking = async(req, res) => {
-   const {fullName, phone} = req.body;
+export const partialBooking = async (req, res) => {
+  const { fullName, phone, branchUUID } = req.body;
   try {
     const booking = new Booking({
       fullName,
-      phone,  
+      phone,
+      branchUUID, 
     });
     await booking.save();
-    res.status(201).json({message: "Partial Booking Created", booking})
+    res.status(201).json({ message: "Partial Booking Created", booking });
   } catch (error) {
-    res.status(500).json({message:"Partial Booking not done", error});
+    res.status(500).json({ message: "Partial Booking not done", error });
   }
 };
+
 
 // create booking
 export const createBooking = async (req, res) => {

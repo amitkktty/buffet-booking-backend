@@ -5,9 +5,6 @@ import cors from 'cors';
 
 // Routes
 import bookingRoute from './routes/bookingRoute.js'
-
-
-
 // Routes
 import authRoutes from './routes/auth.route.js';
 import branchRoutes from './routes/branch.route.js';
