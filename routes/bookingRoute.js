@@ -6,6 +6,7 @@ import {
     getBookingById,
     getBookingsByBranch,
     deleteBooking,
+    bookingConfirmation,
     updateBooking 
 } from "../controllers/bookingController.js";
 import { authenticate } from "../middleware/authenticate.js";
