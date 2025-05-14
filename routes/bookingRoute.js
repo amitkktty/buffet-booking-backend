@@ -18,6 +18,7 @@ router.get('/:id', authenticate, getBookingById);
 router.get('/:id', authenticate, getBookingsByBranch);
 router.delete('/:id',authenticate, deleteBooking);
 router.put('/', authenticate, updateBooking);
+router.post('/confirm/:id', authenticate, bookingConfirmation);
 
 
 export default router;

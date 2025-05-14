@@ -106,7 +106,7 @@ export const getBookingById = async (req, res) => {
     if (!booking) {
       return res.status(404).json({message: "Booking not found" });
     }
-    res.status(200).json({message:"booking fetched successfully by ID", booking });
+    res.status(200).json({message:"booking fetched successfully by ID", data: booking });
   } catch (error) {
     res.status(500).json({messag:"Unable to get booking by ID", error});
   }
@@ -154,3 +154,20 @@ export const getBookingsByBranch = async (req, res) => {
     res.status(500).json({message: "Error fetching bookings", error});
   }
 };
+
+export const bookingConfirmation = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const booking = await Booking.findOne({id});
+    if(!booking) {
+     return res.status(404).json({message:"Booking not found", error});
+    }
+    booking.isBookingConfirmed = true;
+    await booking.save();
+    res.status(200).json({message: "Booking Confirmed"});
+
+  } catch (error) {
+    res.status(500).json({message: "Booking Confirmation Failed", error})
+    
+  }
+}
