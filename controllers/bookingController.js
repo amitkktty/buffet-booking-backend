@@ -9,7 +9,7 @@ export const partialBooking = async(req, res) => {
     const booking = new Booking({
       fullName,
       phone, 
-      email,
+      email, 
     });
     await booking.save();
     res.status(201).json({message: "Partial Booking Created", booking})
