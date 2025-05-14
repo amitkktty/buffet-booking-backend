@@ -7,7 +7,7 @@ export const registerUser = async (req, res) => {
   try {
     const { userName, userPhone,  userPassword, userEmail} = req.body;
 
-    const existingUser = await User.findOne({ userPhone });
+    const existingUser = await UserModel.findOne({ userPhone });
     if (existingUser) return res.status(400).json({ error: "Phone already registered" });
 
     const hashedPassword = await bcrypt.hash(userPassword, 10);
@@ -32,7 +32,7 @@ export const loginUser = async (req, res) => {
   try {
     const { userPhone, userPassword } = req.body;
 
-    const user = await User.findOne({ userPhone });
+    const user = await UserModel.findOne({ userPhone });
     if (!user) return res.status(404).json({ error: "User not found" });
 
     const isMatch = await bcrypt.compare(userPassword, user.userPassword);
@@ -56,7 +56,7 @@ export const updateUser = async (req, res) => {
       updatedData.userPassword = await bcrypt.hash(updatedData.userPassword, 10);
     }
 
-    const updatedUser = await User.findByIdAndUpdate(userId, updatedData, { new: true });
+    const updatedUser = await UserModel.findByIdAndUpdate(userId, updatedData, { new: true });
 
     res.json({ message: "User updated", user: updatedUser });
   } catch (err) {
@@ -73,7 +73,7 @@ export const getAdminData = (req, res) => {
 export const deleteUser = async(req, res) => {
   const { id } = req.params;
   try {
-    const userDelete = await User.findOneAndDelete({id});
+    const userDelete = await UserModel.findOneAndDelete({id});
     if (!User)
     {
       return res.status(404),json({message: "User Not Found "});
@@ -121,7 +121,7 @@ export const deleteUser = async(req, res) => {
     const totalUsers = await User.countDocuments(filter);
 
     
-    const users = await User.find(filter)
+    const users = await UserModel.find(filter)
       .sort({ createdAt: -1 }) 
       .skip((page - 1) * limit)
       .limit(parseInt(limit));
@@ -145,7 +145,7 @@ export const deleteUser = async(req, res) => {
 export const getAllUserById = async (req, res) => {
   const { id } = req.params;
   try {
-    const allUser = await User.findOne({id});
+    const allUser = await UserModel.findOne({id});
     if(!User)
     {
       return res.status(404).json({message: "Unable get User By ID"});

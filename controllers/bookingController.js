@@ -139,6 +139,3 @@ export const updateBooking = async (req, res) => {
     res.status(500).json({message:"Unable to update booking", error});
   }
 };
-
-
-
