@@ -46,7 +46,7 @@ export const createBranch = async (req, res) => {
 // GET all branches
 export const getBranches = async (req, res) => {
   try {
-    const branches = await Branch.find();
+    const branches = await Branch.find().select("-password");
     res.json(branches);
   } catch (err) {
     res
@@ -93,14 +93,13 @@ export const getAvailableSlotsByBranchUUID = async (req, res) => {
   try {
     const { branchUUID } = req.params; // Extract branchUUID from request params
 
-    console.log('branchesSlotsCheck')
+    console.log("branchesSlotsCheck");
     // Find branch by UUID and return only the 'slots' field
     const branch = await Branch.findOne(
-      { branchUUID: '05684cb9-e512-4ffa-97b8-b892fe13c11b/slots' },
+      { branchUUID: "05684cb9-e512-4ffa-97b8-b892fe13c11b/slots" },
       { slots: 1 } // We only need the slots field
     );
     // console.log('branchesSlotsCheck1',branch)
-
 
     if (!branch) {
       return res.status(404).json({ message: "Branch not found." });
