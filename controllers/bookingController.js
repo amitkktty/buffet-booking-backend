@@ -142,7 +142,6 @@ export const getAllBooking = async (req, res) => {
   // }
   if (branchUUID) {
     filter.branchId = branchUUID;
-    isFilterApplied = true;
   }
   try {
     const bookings = await Booking.find(filter)
@@ -268,7 +267,7 @@ export const getBookingsByBranch = async (req, res) => {
 export const bookingConfirmation = async (req, res) => {
   try {
     const { id } = req.params;
-    const { bookingStatus, transferBrachId } = req.body;
+    const { bookingStatus = "", transferBrachId ="" } = req.body || {};
     const booking = await Booking.findOne({ id });
     if (!booking) {
       return res
