@@ -3,8 +3,7 @@ import { partialBooking } from "../controllers/bookingController.js";
 import { 
     registerUser, 
     loginUser, 
-    sendResetCode,
-    resetPassword,
+    forgotPassword,
     updateUser, 
     getAdminData,
     deleteUser, 
@@ -20,8 +19,8 @@ const router = express.Router();
 
 router.post("/register",authenticate, registerUser);
 router.post("/login",authenticate, loginUser);
-router.post('/forgot-password',authenticate, sendResetCode);
-router.post('/reset-password',authenticate, resetPassword);
+router.post("/forgot-password", authenticate, forgotPassword);
+
 router.put("/update", authenticate, updateUser);
 router.get("/admin", authenticate, getAdminData);
 router.post('/partial', authenticate, partialBooking);

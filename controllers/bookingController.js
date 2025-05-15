@@ -126,10 +126,9 @@ export const getAllBooking = async (req, res) => {
     todayEnd.setHours(23, 59, 59, 999);
 
     if (bookingMode === "today") {
-      // bookingDate is today
+      
       filter.bookingDate = { $gte: todayStart, $lte: todayEnd };
     } else if (bookingMode === "upcoming") {
-      // bookingDate is from tomorrow onwards
       const tomorrow = new Date(todayStart);
       tomorrow.setDate(tomorrow.getDate() + 1);
       filter.bookingDate = { $gte: tomorrow };

@@ -49,50 +49,57 @@ export const loginUser = async (req, res) => {
   }
 };
 
-// Send OTP
-export const sendResetCode = async (req, res) => {
+export const forgotPassword = async (req, res) => {
   try {
-    const { phone } = req.body;
+    const { phone, step, resetCode, newPassword } = req.body;
+
     const user = await UserModel.findOne({ phone });
-    if (!user) return res.status(404).json({ message: "User not found", error: error.message });
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
 
-    const resetCode = Math.floor(100000 + Math.random() * 900000); // 6-digit code
-    user.resetCode = resetCode;
-    user.resetCodeExpire = Date.now() + 10 * 60 * 1000; // 10 min expiry
-    await user.save();
+    // STEP 1: RESET PASSWORD
+    if (step === "reset") {
+      if (!resetCode || !newPassword) {
+        return res.status(400).json({ message: "Reset code and new password required" });
+      }
 
-    // In real app: Send this via SMS
-    res.json({ message: "Reset code sent to your phone", data: resetCode }); // Show resetCode for testing
+      if (user.resetCode !== resetCode) {
+        return res.status(400).json({ message: "Invalid reset code" });
+      }
+
+      if (Date.now() > user.resetCodeExpire) {
+        return res.status(400).json({ message: "Reset code expired" });
+      }
+
+      const hashedPassword = await bcrypt.hash(newPassword, 10);
+      user.password = hashedPassword;
+      user.resetCode = undefined;
+      user.resetCodeExpire = undefined;
+      await user.save();
+
+      return res.json({ message: "Password reset successful" });
+    }
+
+    // STEP 2: SEND OTP
+    if (step === "send") {
+      // const code = Math.floor(100000 + Math.random() * 900000).toString();
+      const code = "1234"
+      user.resetCode = code;
+      user.resetCodeExpire = Date.now() + 10 * 60 * 1000; // 10 min
+      await user.save();
+
+      return res.json({ message: "Reset code sent to your phone", data: code }); // for testing
+    }
+
+    return res.status(400).json({ message: "Invalid step" });
+
   } catch (error) {
-    res.status(500).json({ message: "Failed to send reset code", error: error.message });
+    return res.status(500).json({ message: "Forgot password failed", error: error.message });
   }
 };
 
-// Reset Password
-export const resetPassword = async (req, res) => {
-  try {
-    const { phone, resetCode, newPassword } = req.body;
 
-    const user = await UserModel.findOne({ phone });
-    if (!user || user.resetCode !== parseInt(resetCode)) {
-      return res.status(400).json({ message: "Invalid or expired reset code", error: error.message });
-    }
-
-    if (Date.now() > user.resetCodeExpire) {
-      return res.status(400).json({ message: "Reset code expired", error: error.message });
-    }
-
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    user.password = hashedPassword;
-    user.resetCode = undefined;
-    user.resetCodeExpire = undefined;
-    await user.save();
-
-    res.json({ message: "Password reset successful" });
-  } catch (error) {
-    res.status(500).json({ message: "Could not reset password", error: error.message });
-  }
-};
 
 
 // update user

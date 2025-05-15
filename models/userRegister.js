@@ -30,15 +30,16 @@ const userModelSchema = new mongoose.Schema({
     type: String,
     minlength: 8
   },
-newPassword: {
-  type: String,
-  minlength: 3 
-},
   resetCode: {
-   type: Number
+    type: String,
+    default: null,
   },
-resetCodeExpire: {
-  type: Date
+  resetCodeExpire: {
+    type: Date,
+    default: null,
+  },
+newPassword: {
+  type: String
 },
 role: {
   type: String,
