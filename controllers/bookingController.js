@@ -1,23 +1,23 @@
-import Booking from '../models/userBooking.js';
-import {v4 as uuidv4} from "uuid";
-
+import Booking from "../models/userBooking.js";
+import { v4 as uuidv4 } from "uuid";
 
 // partial booking
-export const partialBooking = async(req, res) => {
-   const {fullName, phone, email} = req.body;
+export const partialBooking = async (req, res) => {
+  const { fullName, phone, email } = req.body;
   try {
     const booking = new Booking({
       fullName,
-      phone, 
-      email, 
+      phone,
+      email,
     });
     await booking.save();
-    res.status(201).json({ message: "Partial Booking Created", booking });
+    res.status(201).json({ message: "Partial Booking Created", data: booking });
   } catch (error) {
-    res.status(500).json({ message: "Partial Booking not done", error });
+    res
+      .status(500)
+      .json({ message: "Partial Booking not done", error: error.message });
   }
 };
-
 
 // create booking
 export const createBooking = async (req, res) => {
@@ -54,61 +54,154 @@ export const createBooking = async (req, res) => {
     });
 
     await booking.save();
-    res.status(201).json({message: "Booking created successfully", booking });
+    res
+      .status(201)
+      .json({ message: "Booking created successfully", data: booking });
   } catch (error) {
-    res.status(500).json({message: error.message });
+    res
+      .status(500)
+      .json({ message: "Booking not created", error: error.message });
   }
 };
 
-// get all booking
+// get all booking (user id left)
 export const getAllBooking = async (req, res) => {
-  const { page = 1, limit = 10, startDate, endDate, year, search } = req.query;
+  const {
+    page = 1,
+    limit = 10,
+    startDate,
+    endDate,
+    year,
+    search,
+    source,
+    bookingStatus,
+    branchUUID,
+    bookingMode,
+  } = req.query;
+
   const pageNum = parseInt(page);
-const limitNum = parseInt(limit);
+  const limitNum = parseInt(limit);
   const filter = {};
+  let isFilterApplied = false;
   if (startDate && endDate) {
-    filter.bookingDate = { $gte: new Date(startDate), $lte: new Date(endDate) };
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    filter.bookingDate = { $gte: start, $lte: end };
+    isFilterApplied = true;
   }
   if (year) {
-    filter.bookingDate = { $gte: new Date(`${year}-01-01`), $lte: new Date(`${year}-12-31`) };
+    const yearStart = new Date(`${year}-01-01`);
+    const yearEnd = new Date(`${year}-12-31`);
+    filter.bookingDate = { $gte: yearStart, $lte: yearEnd };
+    isFilterApplied = true;
   }
   if (search) {
     filter.$or = [
       { fullName: { $regex: search, $options: "i" } },
       { phone: { $regex: search, $options: "i" } },
       { email: { $regex: search, $options: "i" } },
-      
     ];
+    isFilterApplied = true;
+  }
+  if (source) {
+    if (source === "online") {
+      filter.isOnline = true;
+      isFilterApplied = true;
+    }
+    if (source === "offline") {
+      filter.isOnline = false;
+      isFilterApplied = true;
+    }
+  }
+  if (bookingStatus) {
+    filter.status = bookingStatus;
+    isFilterApplied = true;
+  }
+  if (bookingMode) {
+    
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    if (bookingMode === "today") {
+      // bookingDate is today
+      filter.bookingDate = { $gte: todayStart, $lte: todayEnd };
+    } else if (bookingMode === "upcoming") {
+      // bookingDate is from tomorrow onwards
+      const tomorrow = new Date(todayStart);
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      filter.bookingDate = { $gte: tomorrow };
+    }
+  }
+
+  // if (userId) {
+  //   filter.userId = userId;
+  //   isFilterApplied = true;
+  // }
+  if (branchUUID) {
+    filter.branchId = branchUUID;
+    isFilterApplied = true;
   }
   try {
     const bookings = await Booking.find(filter)
-      .sort({ bookingDate: -1 }) 
+      .sort({ bookingDate: -1 })
       .skip((pageNum - 1) * limitNum)
       .limit(limitNum)
       .exec();
-    const totalBookings = await Booking.countDocuments(filter); 
+    const totalBookings = await Booking.countDocuments(filter);
+    const minMax = await Booking.aggregate([
+      {
+        $group: {
+          _id: null,
+          minDate: { $min: "$bookingDate" },
+          maxDate: { $max: "$bookingDate" },
+        },
+      },
+    ]);
+    let minYear = null;
+    let maxYear = null;
+    if (minMax.length > 0) {
+      minYear = new Date(minMax[0].minDate).getFullYear();
+      maxYear = new Date(minMax[0].maxDate).getFullYear();
+    }
     res.status(200).json({
+      message: "All Bookings fetched successfully",
       data: bookings,
       totalBookings,
       currentPage: pageNum,
       totalPages: Math.ceil(totalBookings / limitNum),
+
+      isFilterApplied,
+      minYear,
+      maxYear,
     });
   } catch (error) {
-    res.status(500).json({message:"Unable to get full booking", error});
-    }
-  };  
+    res.status(500).json({
+      message: "Unable to fetch bookings",
+      error: error.message,
+    });
+  }
+};
 
 // get booking by ID
 export const getBookingById = async (req, res) => {
   const { id } = req.params;
   try {
-    const booking = await Booking.findOne({ id }) ;
+    const booking = await Booking.findOne({ id });
     if (!booking) {
-      return res.status(404).json({message: "Booking not found" });
+      return res
+        .status(404)
+        .json({ message: "Booking not found", error: error.message });
     }
-    res.status(200).json({message:"booking fetched successfully by ID", data: booking });
+    res
+      .status(200)
+      .json({ message: "booking fetched successfully by ID", data: booking });
   } catch (error) {
-    res.status(500).json({messag:"Unable to get booking by ID", error});
+    res
+      .status(500)
+      .json({ messag: "Unable to get booking by ID", error: error.message });
   }
 };
 
@@ -116,58 +209,91 @@ export const getBookingById = async (req, res) => {
 export const deleteBooking = async (req, res) => {
   const { id } = req.params;
   try {
-    const booking = await Booking.findOneAndDelete({id});
+    const booking = await Booking.findOneAndDelete({ id });
     if (!booking) {
-      return res.status(404).json({message: "Booking not found" });
+      return res
+        .status(404)
+        .json({ message: "Booking not found", error: error.message });
     }
-    res.status(200).json({message: "Booking deleted successfully" });
+    res.status(200).json({ message: "Booking deleted successfully by ID" });
   } catch (error) {
-    res.status(500).json({message:"Unable to delete booking", error });
+    res
+      .status(500)
+      .json({ message: "Unable to delete booking", error: error.message });
   }
 };
 
-// update booking if partially done
+// update booking for the user who have incomplete information
 export const updateBooking = async (req, res) => {
   const { id } = req.params;
   const updateData = req.body;
 
   try {
-    const booking = await Booking.findOneAndUpdate({id}, updateData, { new: true });
+    const booking = await Booking.findOneAndUpdate({ id }, updateData, {
+      new: true,
+    });
     if (!booking) {
-      return res.status(404).json({message: "Booking not found" });
+      return res
+        .status(404)
+        .json({ message: "Booking not found", error: error.message });
     }
-    res.status(200).json({message: "Booking updated successfully", booking});
+    res
+      .status(200)
+      .json({ message: "Booking updated successfully", data: booking });
   } catch (error) {
-    res.status(500).json({message:"Unable to update booking", error});
+    res
+      .status(500)
+      .json({ message: "Unable to update booking", error: error.message });
   }
 };
 
-
+// get branchwise booking
 export const getBookingsByBranch = async (req, res) => {
   try {
     const { branchUUID } = req.params;
 
     const booking = await Booking.find({ branchUUID });
 
-    res.status(200).json({message: "Booking fetched successfully by ID", booking });
+    res
+      .status(200)
+      .json({ message: "Booking fetched successfully by ID", data: booking });
   } catch (error) {
-    res.status(500).json({message: "Error fetching bookings", error});
+    res
+      .status(500)
+      .json({ message: "Error fetching bookings", error: error.message });
   }
 };
 
+// for booking confirmation
 export const bookingConfirmation = async (req, res) => {
   try {
     const { id } = req.params;
-    const booking = await Booking.findOne({id});
-    if(!booking) {
-     return res.status(404).json({message:"Booking not found", error});
+    const { bookingStatus, transferBrachId } = req.body;
+    const booking = await Booking.findOne({ id });
+    if (!booking) {
+      return res
+        .status(404)
+        .json({ message: "Booking not found", error: error.message });
     }
-    booking.isBookingConfirmed = true;
+    if (bookingStatus) {
+      // transferbranchId - who is tranfering the branch
+      if (transferBrachId) {
+        booking.transferBrachId = booking.branchUUID;
+        booking.branchUUID = transferBrachId;
+      }
+      booking.bookingStatus = bookingStatus;
+    } else {
+      booking.bookingStatus = "confirmed";
+    }
     await booking.save();
-    res.status(200).json({message: "Booking Confirmed"});
-
+    res.status(200).json({
+      message: `${
+        transferBrachId ? "Tranfered to " + transferBrachId : "Booking"
+      } ${bookingStatus ? bookingStatus : "Confirmed"}`,
+    });
   } catch (error) {
-    res.status(500).json({message: "Booking Confirmation Failed", error})
-    
+    res
+      .status(500)
+      .json({ message: "Booking Confirmation Failed", error: error.message });
   }
-}
+};
