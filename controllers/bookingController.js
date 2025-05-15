@@ -114,7 +114,7 @@ export const getAllBooking = async (req, res) => {
     }
   }
   if (bookingStatus) {
-    filter.status = bookingStatus;
+    filter.bookingStatus = bookingStatus;
     isFilterApplied = true;
   }
   if (bookingMode) {
