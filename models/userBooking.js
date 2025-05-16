@@ -5,7 +5,6 @@ const bookingSchema = new mongoose.Schema ({
   id: {
     type: String,
     default: () => `SB-${uuidv4()}`,
-    minlength: 5
   },
   socketId: { 
     type: String

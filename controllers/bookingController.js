@@ -191,7 +191,7 @@ export const getBookingById = async (req, res) => {
     if (!booking) {
       return res
         .status(404)
-        .json({ message: "Booking not found", error: error.message });
+        .json({ message: "Booking not found" });
     }
     res
       .status(200)
@@ -211,7 +211,7 @@ export const deleteBooking = async (req, res) => {
     if (!booking) {
       return res
         .status(404)
-        .json({ message: "Booking not found", error: error.message });
+        .json({ message: "Booking not found" });
     }
     res.status(200).json({ message: "Booking deleted successfully by ID" });
   } catch (error) {
@@ -233,7 +233,7 @@ export const updateBooking = async (req, res) => {
     if (!booking) {
       return res
         .status(404)
-        .json({ message: "Booking not found", error: error.message });
+        .json({ message: "Booking not found" });
     }
     res
       .status(200)
@@ -271,7 +271,7 @@ export const bookingConfirmation = async (req, res) => {
     if (!booking) {
       return res
         .status(404)
-        .json({ message: "Booking not found", error: error.message });
+        .json({ message: "Booking not found" });
     }
     if (bookingStatus) {
       // transferbranchId - who is tranfering the branch

@@ -8,7 +8,7 @@ export const registerUser = async (req, res) => {
     const { name, phone, password} = req.body;
 
     const existingUser = await UserModel.findOne({ phone });
-    if (existingUser) return res.status(400).json({ message: "Phone already registered", error: error.message});
+    if (existingUser) return res.status(400).json({ message: "Phone already registered"});
 
     // If user didn't provide password, generate a random one
     let plainPassword = password;
@@ -36,18 +36,20 @@ export const loginUser = async (req, res) => {
     const { phone, password } = req.body;
 
     const user = await UserModel.findOne({ phone });
-    if (!user) return res.status(404).json({ message: "User not found", error: error.message });
+    if (!user) return res.status(404).json({ message: "User not found" });
 
+    if (!user.password) {
+      return res.status(400).json({ message: "Password is missing or corrupted" });
+    }
     const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(400).json({ message: "Invalid credentials", error: error.message });
-
-    // const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET, { expiresIn: "1d" });
+    if (!isMatch) return res.status(400).json({ message: "Invalid credentials" });
 
     res.json({ message: "Login successful", data: user });
   } catch (error) {
-    res.status(500).json({message: "Login Unsuccessful", error: error.message} );
+    res.status(500).json({ message: "Login Unsuccessful", error: error.message });
   }
 };
+
 
 export const forgotPassword = async (req, res) => {
   try {
@@ -58,14 +60,14 @@ export const forgotPassword = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
 
-    // STEP 1: RESET PASSWORD
+    
     if (step === "reset") {
       if (!resetCode || !newPassword) {
         return res.status(400).json({ message: "Reset code and new password required" });
       }
 
-      if (user.resetCode !== resetCode) {
-        return res.status(400).json({ message: "Invalid reset code" });
+      if (user.resetCode !== resetCode.toString()) {
+        return res.status(400).json({ message: "Invalid reset code"});
       }
 
       if (Date.now() > user.resetCodeExpire) {
@@ -77,30 +79,23 @@ export const forgotPassword = async (req, res) => {
       user.resetCode = undefined;
       user.resetCodeExpire = undefined;
       await user.save();
-
       return res.json({ message: "Password reset successful" });
     }
 
-    // STEP 2: SEND OTP
+   
     if (step === "send") {
-      // const code = Math.floor(100000 + Math.random() * 900000).toString();
       const code = "1234"
       user.resetCode = code;
-      user.resetCodeExpire = Date.now() + 10 * 60 * 1000; // 10 min
+      user.resetCodeExpire = Date.now() + 10 * 60 * 1000;
       await user.save();
 
-      return res.json({ message: "Reset code sent to your phone", data: code }); // for testing
+      return res.json({ message: "Reset code sent to your phone", data: code });
     }
-
-    return res.status(400).json({ message: "Invalid step" });
-
+    return res.status(400).json({ message: "Invalid step"});
   } catch (error) {
     return res.status(500).json({ message: "Forgot password failed", error: error.message });
   }
 };
-
-
-
 
 // update user
 export const updateUser = async (req, res) => {
@@ -129,7 +124,7 @@ export const deleteUser = async(req, res) => {
     const userDelete = await UserModel.findOneAndDelete({ id });
     if (!userDelete)
     {
-      return res.status(404).json({message: "User Not Found", error: error.message });
+      return res.status(404).json({message: "User Not Found" });
     }
     res.status(200).json({message: "User Delete Successfully"});
   } catch (error) {
@@ -171,7 +166,6 @@ export const deleteUser = async(req, res) => {
       currentPage: parseInt(page),
       totalPages: Math.ceil(totalUsers / limit),
       users,
-      error: error.message,
     });
 
   } catch (error) {
@@ -190,7 +184,7 @@ export const getAllUserById = async (req, res) => {
     const allUser = await UserModel.findOne({ id });
     if(!allUser)
     {
-      return res.status(404).json({message: "Unable get User By ID", error: error.message });
+      return res.status(404).json({message: "Unable get User By ID" });
     }
     res.status(200).json({message: "User Fetched Successfully By ID"});
     
@@ -199,3 +193,10 @@ export const getAllUserById = async (req, res) => {
     
   }
 }
+
+
+
+
+
+
+  // "password": "raj@gmail.com"
