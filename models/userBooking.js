@@ -1,13 +1,23 @@
 import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
 
-const bookingSchema = new mongoose.Schema({
+const bookingSchema = new mongoose.Schema ({
   id: {
     type: String,
     default: () => `SB-${uuidv4()}`,
   },
+<<<<<<< HEAD
   socketId: String,
   branchUUID: {
+=======
+  socketId: { 
+    type: String
+  },
+  branchUUID: {
+    type: String
+  },
+  transferBrachId: {
+>>>>>>> 012411798fd58bf0aa7a34bc3e16550111270667
     type: String
   },
   fullName: {
@@ -18,22 +28,39 @@ const bookingSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
-  email: String,
-  location: String,
-  bookingPurpose: String,
-  adult: Number,
-  child: Number,
-  bookingDate: Date,
-  timeSlot: String,
+  email: {
+    type: String 
+  },
+  location:{
+    type: String 
+  },
+  bookingPurpose:{ 
+    type: String 
+  },
+  adult: { 
+    type: Number
+  },
+  child:{ 
+    type: Number 
+  },
+  bookingDate: { 
+    type: Date
+  },
+  timeSlot: { 
+    type: String
+  },
   bookDate: {
     type: Date,
     default: Date.now,
   },
-  otp: String,
+  otp: {
+    type: String
+  },
   otpVerified: {
     type: Boolean,
     default: false,
   },
+ 
   isOnline: {
     type: Boolean,
     required: true,
@@ -74,25 +101,26 @@ const bookingSchema = new mongoose.Schema({
       default: 0,
     },
   },
-  isBookingConfirmed: {
-    type: Boolean,
-    default: false,
+  bookingStatus: {
+   type: String,
+    enum: ["confirmed", "pending", "rejected", "transfer requested"],
+      default: "pending",
   },
   isInfoCompleted: {
     type: Boolean,
     default: false,
   },
 });
-
-// 🔁 Auto-calculate dueAmount and paidAmount logic
 bookingSchema.pre("save", function (next) {
   const total = this.payment.amount || 0;
   const paid = this.payment.paidAmount || 0;
 
   if (!this.isOnline) {
+    // For offline payments
     this.payment.status = "success";
     this.payment.dueAmount = total - paid;
   } else {
+    // For online payments
     if (this.payment.status === "success") {
       this.payment.paidAmount = total;
       this.payment.dueAmount = 0;
@@ -104,7 +132,6 @@ bookingSchema.pre("save", function (next) {
   next();
 });
 
-// ✅ Auto-check if all required info is completed
 bookingSchema.pre("save", function (next) {
   const requiredFields = [
     this.fullName,

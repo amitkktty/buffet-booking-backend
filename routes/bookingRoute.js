@@ -4,7 +4,9 @@ import {
     createBooking,
     getAllBooking,
     getBookingById,
+    getBookingsByBranch,
     deleteBooking,
+    bookingConfirmation,
     updateBooking 
 } from "../controllers/bookingController.js";
 import { authenticate } from "../middleware/authenticate.js";
@@ -14,8 +16,10 @@ router.post('/partial', authenticate, partialBooking);
 router.post('/', authenticate, createBooking);
 router.get('/', authenticate, getAllBooking);
 router.get('/:id', authenticate, getBookingById);
+router.get('/:id', authenticate, getBookingsByBranch);
 router.delete('/:id',authenticate, deleteBooking);
 router.put('/', authenticate, updateBooking);
+router.post('/confirm/:id', authenticate, bookingConfirmation);
 
 
 export default router;
