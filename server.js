@@ -9,6 +9,7 @@ import bookingRoute from './routes/bookingRoute.js'
 import branchRoutes from './routes/branch.route.js';
 import paymentRoutes from "./routes/payment.route.js";
 import userRoute from './routes/userRoutes.js';
+import branchSecretRoutes from './routes/branchSecret.route.js';
 
 dotenv.config();
 connectDB();
@@ -20,9 +21,10 @@ app.use(express.json());
 // routes
 app.use('/api/user', userRoute);
 app.use('/api/booking', bookingRoute);
-app.use('/api/auth', authRoutes);
+// app.use('/api/auth', authRoutes);
 app.use('/api/branches', branchRoutes);
 app.use('/api/payment', paymentRoutes);
+app.use('/api/branch-secrets', branchSecretRoutes);
 
 
 const PORT = process.env.PORT || 5000;

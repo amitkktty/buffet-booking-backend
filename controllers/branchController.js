@@ -2,6 +2,7 @@ import Branch from "../models/Branch.js";
 
 // CREATE a new branch (super admin only)
 export const createBranch = async (req, res) => {
+  console.log("create branch"); 
   try {
     const {
       name,

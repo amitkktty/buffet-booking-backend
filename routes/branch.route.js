@@ -15,16 +15,16 @@ import { authenticate } from "../middleware/authenticate.js";
 const router = express.Router();
 
 // Super Admin creates branch
-router.post("/", authenticate, authorize("admin"), createBranch);
+router.post("/", authenticate, createBranch);
 
 // Anyone logged in can view branches
 router.get("/", getBranches);
 
-//to get only name and ontact of branches
+//to get only name and contact of branches
 router.get(
   "/basic-info",
   authenticate,
-  authorize("admin", "restaurant"),
+  // authorize("admin", "restaurant"),
   getAllBranchesBasicInfo
 );
 
@@ -49,3 +49,5 @@ router.delete(
 
 // Use export default instead of module.exports
 export default router;
+
+// authorize("admin"),
