@@ -18,7 +18,6 @@ export const createBranch = async (req, res) => {
       slots,
     } = req.body;
 
-    // Create a new branch using the provided data
     const branch = new Branch({
       name,
       authorizedPerson,
@@ -29,17 +28,24 @@ export const createBranch = async (req, res) => {
       pin,
       contact,
       email,
-      password, // Ensure password is hashed before storing (use bcrypt or similar)
+      password,
       mapLink,
       slots,
     });
 
     await branch.save();
-    res.status(201).json({ message: "Branch created", branch });
+    res.status(201).json({
+      status: "success",
+      message: "Branch created",
+      data: branch,
+    });
   } catch (err) {
-    res
-      .status(500)
-      .json({ error: "Failed to create branch", details: err.message });
+    console.error("Error in createBranch:", err);
+    res.status(500).json({
+      status: "error",
+      message: "Failed to create branch",
+      data: err.message,
+    });
   }
 };
 
@@ -47,113 +53,167 @@ export const createBranch = async (req, res) => {
 export const getBranches = async (req, res) => {
   try {
     const branches = await Branch.find().select("-password");
-    res.json(branches);
+    res.status(200).json({
+      status: "success",
+      message: "Branches fetched",
+      data: branches,
+    });
   } catch (err) {
-    res
-      .status(500)
-      .json({ error: "Failed to fetch branches", details: err.message });
+    console.error("Error in getBranches:", err);
+    res.status(500).json({
+      status: "error",
+      message: "Failed to fetch branches",
+      data: err.message,
+    });
   }
 };
 
-//Get All Branches (UUID, Name, Contact)
+// Get All Branches (UUID, Name, Contact)
 export const getAllBranchesBasicInfo = async (req, res) => {
   try {
     const branches = await Branch.find({}, "branchUUID name contact");
-    res.status(200).json(branches);
+    res.status(200).json({
+      status: "success",
+      message: "Basic branch info fetched",
+      data: branches,
+    });
   } catch (error) {
-    console.error("Error fetching branches:", error);
-    res
-      .status(500)
-      .json({ message: "Server error while retrieving branches." });
+    console.error("Error in getAllBranchesBasicInfo:", error);
+    res.status(500).json({
+      status: "error",
+      message: "Server error while retrieving branches",
+      data: error.message,
+    });
   }
 };
 
-// GET a branch by UUID (instead of ID)
+// GET a branch by UUID
 export const getBranchByUUID = async (req, res) => {
   try {
     const { branchUUID } = req.params;
-
-    // Find the branch using branchUUID
-    const branch = await Branch.findOne({ branchUUID });
+    const branch = await Branch.findOne({ branchUUID }).select("-password");
 
     if (!branch) {
-      return res.status(404).json({ message: "Branch not found" });
+      return res.status(404).json({
+        status: "error",
+        message: "Branch not found",
+        data: null,
+      });
     }
 
-    res.status(200).json(branch);
+    res.status(200).json({
+      status: "success",
+      message: "Branch details fetched",
+      data: branch,
+    });
   } catch (err) {
-    res
-      .status(500)
-      .json({ error: "Failed to fetch branch", details: err.message });
+    console.error("Error in getBranchByUUID:", err);
+    res.status(500).json({
+      status: "error",
+      message: "Failed to fetch branch",
+      data: err.message,
+    });
   }
 };
 
-// Controller to get available slots for a specific branch based on branchUUID
+// Get available slots for a branch
 export const getAvailableSlotsByBranchUUID = async (req, res) => {
   try {
-    const { branchUUID } = req.params; // Extract branchUUID from request params
-
-    console.log("branchesSlotsCheck");
-    // Find branch by UUID and return only the 'slots' field
-    const branch = await Branch.findOne(
-      { branchUUID: "05684cb9-e512-4ffa-97b8-b892fe13c11b/slots" },
-      { slots: 1 } // We only need the slots field
-    );
-    // console.log('branchesSlotsCheck1',branch)
+    const { branchUUID } = req.params;
+    const branch = await Branch.findOne({ branchUUID }, { _id: 0, slots: 1 });
 
     if (!branch) {
-      return res.status(404).json({ message: "Branch not found." });
+      return res.status(404).json({
+        status: "error",
+        message: "Branch not found",
+        data: null,
+      });
     }
 
-    // Send available slots back
-    res.status(200).json(branch.slots);
+    const availableSlots = branch.slots.filter(
+      slot => slot.availableTables > 0
+    );
+
+    res.status(200).json({
+      status: "success",
+      message: "Available slots fetched",
+      data: availableSlots,
+    });
   } catch (error) {
-    console.error("Error fetching slots:", error);
-    res.status(500).json({ message: "Server error while retrieving slots." });
+    console.error("Error in getAvailableSlotsByBranchUUID:", error);
+    res.status(500).json({
+      status: "error",
+      message: "Server error while retrieving slots",
+      data: error.message,
+    });
   }
 };
 
-// UPDATE branch slots (used by admins)
+// UPDATE branch slots
 export const updateBranchSlots = async (req, res) => {
   try {
-    const { branchUUID } = req.params; // Use branchUUID instead of _id
+    const { branchUUID } = req.params;
     const { slots } = req.body;
 
-    // Find the branch by branchUUID and update the slots
+    const updatedSlots = slots.map(slot => ({
+      ...slot,
+      branchUUID,
+    }));
+
     const updatedBranch = await Branch.findOneAndUpdate(
-      { branchUUID }, // Use branchUUID to find the branch
-      { slots },
+      { branchUUID },
+      { slots: updatedSlots },
       { new: true }
     );
 
     if (!updatedBranch) {
-      return res.status(404).json({ message: "Branch not found" });
+      return res.status(404).json({
+        status: "error",
+        message: "Branch not found",
+        data: null,
+      });
     }
 
-    res.status(200).json({ message: "Slots updated", updatedBranch });
+    res.status(200).json({
+      status: "success",
+      message: "Slots updated",
+      data: updatedBranch,
+    });
   } catch (err) {
-    res
-      .status(500)
-      .json({ error: "Failed to update slots", details: err.message });
+    console.error("Error in updateBranchSlots:", err);
+    res.status(500).json({
+      status: "error",
+      message: "Failed to update slots",
+      data: err.message,
+    });
   }
 };
 
-// DELETE a branch (used by super admin)
+// DELETE a branch
 export const deleteBranch = async (req, res) => {
   try {
     const { branchUUID } = req.params;
-
-    // Delete the branch by branchUUID
     const deletedBranch = await Branch.findOneAndDelete({ branchUUID });
 
     if (!deletedBranch) {
-      return res.status(404).json({ message: "Branch not found" });
+      return res.status(404).json({
+        status: "error",
+        message: "Branch not found",
+        data: null,
+      });
     }
 
-    res.status(200).json({ message: "Branch deleted successfully" });
+    res.status(200).json({
+      status: "success",
+      message: "Branch deleted successfully",
+      data: deletedBranch,
+    });
   } catch (err) {
-    res
-      .status(500)
-      .json({ error: "Failed to delete branch", details: err.message });
+    console.error("Error in deleteBranch:", err);
+    res.status(500).json({
+      status: "error",
+      message: "Failed to delete branch",
+      data: err.message,
+    });
   }
 };

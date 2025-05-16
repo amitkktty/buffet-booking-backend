@@ -1,26 +1,28 @@
-<<<<<<< HEAD
-import User from "../models/User.js";
-=======
 import UserModel from "../models/userRegister.js";
->>>>>>> ec69ad846480aca49f733a68b9755b78e0959c4b
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 // register user
 export const registerUser = async (req, res) => {
   try {
-    const { userName, userPhone,  userPassword, userEmail} = req.body;
+    const { name, phone, password, email} = req.body;
 
-    const existingUser = await UserModel.findOne({ userPhone });
+    let defaultPassword='er963jtygjkh35sdnhrgsd'
+    if (password) {
+      defaultPassword = password
+    }
+
+    const existingUser = await UserModel.findOne({ phone });
+    console.log('existingUser',existingUser)
     if (existingUser) return res.status(400).json({ error: "Phone already registered" });
 
-    const hashedPassword = await bcrypt.hash(userPassword, 10);
+    const hashedPassword = await bcrypt.hash(defaultPassword, 10);
 
     const newUser = new UserModel({
-      userName,
-      userPhone,
-      userEmail,
-      userPassword: hashedPassword,
+      name,
+      phone,
+      email,
+      password: hashedPassword,
     });
 
     await newUser.save();
@@ -34,15 +36,15 @@ export const registerUser = async (req, res) => {
 // login user
 export const loginUser = async (req, res) => {
   try {
-    const { userPhone, userPassword } = req.body;
+    const { phone, password } = req.body;
 
-    const user = await UserModel.findOne({ userPhone });
+    const user = await UserModel.findOne({ phone });
     if (!user) return res.status(404).json({ error: "User not found" });
 
-    const isMatch = await bcrypt.compare(userPassword, user.userPassword);
+    const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) return res.status(400).json({ error: "Invalid credentials" });
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: "1d" });
+    const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET, { expiresIn: "1d" });
 
     res.json({ message: "Login successful", token, user });
   } catch (err) {
@@ -78,7 +80,7 @@ export const deleteUser = async(req, res) => {
   const { id } = req.params;
   try {
     const userDelete = await UserModel.findOneAndDelete({id});
-    if (!User)
+    if (!userDelete)
     {
       return res.status(404),json({message: "User Not Found "});
     }
@@ -122,7 +124,7 @@ export const deleteUser = async(req, res) => {
     }
 
    
-    const totalUsers = await User.countDocuments(filter);
+    const totalUsers = await UserModel.countDocuments(filter);
 
     
     const users = await UserModel.find(filter)
@@ -150,7 +152,7 @@ export const getAllUserById = async (req, res) => {
   const { id } = req.params;
   try {
     const allUser = await UserModel.findOne({id});
-    if(!User)
+    if(!allUser)
     {
       return res.status(404).json({message: "Unable get User By ID"});
     }
