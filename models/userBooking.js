@@ -26,6 +26,10 @@ const bookingSchema = new mongoose.Schema ({
   email: {
     type: String 
   },
+  userId: {
+    type: String,
+    required: true
+  },
   location:{
     type: String 
   },

@@ -25,6 +25,7 @@ export const partialBooking = async (req, res) => {
       name,
       phone,
       email,
+      userId: user.id,
     });
 
     await booking.save();
