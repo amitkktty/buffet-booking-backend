@@ -6,9 +6,11 @@ import {
   getBranchByUUID,
   getAllBranchesBasicInfo,
   getAvailableSlotsByBranchUUID,
+  deleteBranch,
 } from "../controllers/branchController.js";
 
-import { authenticate, authorize } from "../middleware/auth.js";
+import { authorize } from "../middleware/auth.js";
+import { authenticate } from "../middleware/authenticate.js";
 
 const router = express.Router();
 
@@ -20,7 +22,7 @@ router.get("/", getBranches);
 
 //to get only name and ontact of branches
 router.get(
-  "/branches/basic-info",
+  "/basic-info",
   authenticate,
   authorize("admin", "restaurant"),
   getAllBranchesBasicInfo
@@ -37,6 +39,12 @@ router.put(
   authenticate,
   authorize("admin", "restaurant"),
   updateBranchSlots
+);
+
+router.delete(
+  "/:branchUUID",
+ // Only admin should be allowed to delete
+  deleteBranch
 );
 
 // Use export default instead of module.exports

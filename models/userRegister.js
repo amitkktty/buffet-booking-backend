@@ -4,7 +4,7 @@ import { v4 as uuidv4 } from "uuid";
 const userModelSchema = new mongoose.Schema({
   id: {
     type: String,
-    default: () => `User-${uuidv4()}`,
+    default: () => `SU-${uuidv4()}`,
   },
   
   name: {
