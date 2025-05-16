@@ -1,28 +1,49 @@
 import Booking from "../models/userBooking.js";
 import { v4 as uuidv4 } from "uuid";
+import UserModel from "../models/userRegister.js";
 
 // partial booking
 export const partialBooking = async (req, res) => {
-  const { fullName, phone, email } = req.body;
+  const { name, phone, email } = req.body;
   try {
+    let user = await UserModel.findOne({ email, phone });
+     let adminMessage = "";
+     if(user)
+     {
+       adminMessage = "User already registered";
+     }
+    else {
+      user = new UserModel({
+        name,
+        phone,
+        email,
+      });
+      await user.save();
+      adminMessage = "New user created";
+    }
     const booking = new Booking({
-      fullName,
+      name,
       phone,
       email,
+      userId: user.id,
     });
+
     await booking.save();
-    res.status(201).json({ message: "Partial Booking Created", data: booking });
+     res.status(201).json({
+      message: `Partial Booking Created (${adminMessage})`,
+      data: booking,
+      user,
+    });
   } catch (error) {
     res
       .status(500)
       .json({ message: "Partial Booking not done", error: error.message });
   }
 };
-
 // create booking
 export const createBooking = async (req, res) => {
   const {
-    fullName,
+    name,
     phone,
     email,
     bookingPurpose,
@@ -39,7 +60,7 @@ export const createBooking = async (req, res) => {
   try {
     const booking = new Booking({
       id: `SB-${uuidv4()}`,
-      fullName,
+    name,
       phone,
       email,
       bookingPurpose,
@@ -97,7 +118,7 @@ export const getAllBooking = async (req, res) => {
   }
   if (search) {
     filter.$or = [
-      { fullName: { $regex: search, $options: "i" } },
+      { name: { $regex: search, $options: "i" } },
       { phone: { $regex: search, $options: "i" } },
       { email: { $regex: search, $options: "i" } },
     ];

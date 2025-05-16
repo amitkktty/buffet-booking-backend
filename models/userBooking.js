@@ -15,7 +15,7 @@ const bookingSchema = new mongoose.Schema ({
   transferBrachId: {
     type: String
   },
-  fullName: {
+  name: {
     type: String,
     required: true,
   },
@@ -25,6 +25,10 @@ const bookingSchema = new mongoose.Schema ({
   },
   email: {
     type: String 
+  },
+  userId: {
+    type: String,
+    required: true
   },
   location:{
     type: String 
@@ -129,7 +133,7 @@ bookingSchema.pre("save", function (next) {
 
 bookingSchema.pre("save", function (next) {
   const requiredFields = [
-    this.fullName,
+    this.name,
     this.phone,
     this.email,
     this.bookingPurpose,
