@@ -6,10 +6,6 @@ const bookingSchema = new mongoose.Schema ({
     type: String,
     default: () => `SB-${uuidv4()}`,
   },
-<<<<<<< HEAD
-  socketId: String,
-  branchUUID: {
-=======
   socketId: { 
     type: String
   },
@@ -17,7 +13,6 @@ const bookingSchema = new mongoose.Schema ({
     type: String
   },
   transferBrachId: {
->>>>>>> 012411798fd58bf0aa7a34bc3e16550111270667
     type: String
   },
   fullName: {

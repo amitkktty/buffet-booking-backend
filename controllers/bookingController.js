@@ -2,15 +2,6 @@ import Booking from "../models/userBooking.js";
 import { v4 as uuidv4 } from "uuid";
 
 // partial booking
-<<<<<<< HEAD
-export const partialBooking = async(req, res) => {
-   const {fullName, phone, email} = req.body;
-  try {
-    const booking = new Booking({
-      fullName,
-      phone, 
-      email, 
-=======
 export const partialBooking = async (req, res) => {
   const { fullName, phone, email } = req.body;
   try {
@@ -18,7 +9,6 @@ export const partialBooking = async (req, res) => {
       fullName,
       phone,
       email,
->>>>>>> 012411798fd58bf0aa7a34bc3e16550111270667
     });
     await booking.save();
     res.status(201).json({ message: "Partial Booking Created", data: booking });

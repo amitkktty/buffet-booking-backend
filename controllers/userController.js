@@ -5,25 +5,10 @@ import bcrypt from "bcryptjs";
 // user registration
 export const registerUser = async (req, res) => {
   try {
-<<<<<<< HEAD
-    const { name, phone, password, email} = req.body;
-
-    let defaultPassword='er963jtygjkh35sdnhrgsd'
-    if (password) {
-      defaultPassword = password
-    }
-
-    const existingUser = await UserModel.findOne({ phone });
-    console.log('existingUser',existingUser)
-    if (existingUser) return res.status(400).json({ error: "Phone already registered" });
-
-    const hashedPassword = await bcrypt.hash(defaultPassword, 10);
-=======
     const { name, phone, password} = req.body;
 
     const existingUser = await UserModel.findOne({ phone });
     if (existingUser) return res.status(400).json({ message: "Phone already registered"});
->>>>>>> 012411798fd58bf0aa7a34bc3e16550111270667
 
     // If user didn't provide password, generate a random one
     let plainPassword = password;
@@ -34,10 +19,6 @@ export const registerUser = async (req, res) => {
     const newUser = new UserModel({
       name,
       phone,
-<<<<<<< HEAD
-      email,
-=======
->>>>>>> 012411798fd58bf0aa7a34bc3e16550111270667
       password: hashedPassword,
     });
     await newUser.save();
@@ -55,14 +36,6 @@ export const loginUser = async (req, res) => {
     const { phone, password } = req.body;
 
     const user = await UserModel.findOne({ phone });
-<<<<<<< HEAD
-    if (!user) return res.status(404).json({ error: "User not found" });
-
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(400).json({ error: "Invalid credentials" });
-
-    const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET, { expiresIn: "1d" });
-=======
     if (!user) return res.status(404).json({ message: "User not found" });
 
     if (!user.password) {
@@ -76,7 +49,6 @@ export const loginUser = async (req, res) => {
     res.status(500).json({ message: "Login Unsuccessful", error: error.message });
   }
 };
->>>>>>> 012411798fd58bf0aa7a34bc3e16550111270667
 
 
 export const forgotPassword = async (req, res) => {
@@ -149,11 +121,7 @@ export const getAdminData = (req, res) => {
 export const deleteUser = async(req, res) => {
   const { id } = req.params;
   try {
-<<<<<<< HEAD
-    const userDelete = await UserModel.findOneAndDelete({id});
-=======
     const userDelete = await UserModel.findOneAndDelete({ id });
->>>>>>> 012411798fd58bf0aa7a34bc3e16550111270667
     if (!userDelete)
     {
       return res.status(404).json({message: "User Not Found" });
@@ -186,17 +154,8 @@ export const deleteUser = async(req, res) => {
         $gte: new Date(startDate),
         $lte: new Date(endDate),
       };
-<<<<<<< HEAD
-    }
-
-   
-    const totalUsers = await UserModel.countDocuments(filter);
-
-    
-=======
     }   
     const totalUsers = await UserModel.countDocuments(filter);
->>>>>>> 012411798fd58bf0aa7a34bc3e16550111270667
     const users = await UserModel.find(filter)
       .sort({ createdAt: -1 }) 
       .skip((page - 1) * limit)
@@ -222,11 +181,7 @@ export const deleteUser = async(req, res) => {
 export const getAllUserById = async (req, res) => {
   const { id } = req.params;
   try {
-<<<<<<< HEAD
-    const allUser = await UserModel.findOne({id});
-=======
     const allUser = await UserModel.findOne({ id });
->>>>>>> 012411798fd58bf0aa7a34bc3e16550111270667
     if(!allUser)
     {
       return res.status(404).json({message: "Unable get User By ID" });

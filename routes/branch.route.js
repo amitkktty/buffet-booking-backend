@@ -20,11 +20,7 @@ router.post("/", authenticate, authorize("admin"), createBranch);
 // Anyone logged in can view branches
 router.get("/", getBranches);
 
-<<<<<<< HEAD
-//to get only name and contact of branches
-=======
 //to get only name and ontact of branches
->>>>>>> 012411798fd58bf0aa7a34bc3e16550111270667
 router.get(
   "/basic-info",
   authenticate,
