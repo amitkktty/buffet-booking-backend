@@ -1,26 +1,42 @@
 import Booking from "../models/userBooking.js";
 import { v4 as uuidv4 } from "uuid";
 import UserModel from "../models/userRegister.js";
+import { verifyCode, sendVerificationCode } from "../services/verficationService.js";
 
 // partial booking
 export const partialBooking = async (req, res) => {
   const { name, phone, email } = req.body;
+
   try {
-    let user = await UserModel.findOne({ email, phone });
-     let adminMessage = "";
-     if(user)
-     {
-       adminMessage = "User already registered";
-     }
-    else {
-      user = new UserModel({
+    let user = await UserModel.findOne({ phone });
+
+    if (user) {
+      // Already registered — skip OTP
+      const booking = new Booking({
         name,
         phone,
         email,
+        userId: user.id,
       });
-      await user.save();
-      adminMessage = "New user created";
+
+      await booking.save();
+
+      return res.status(200).json({
+        message: "User already exists. Partial booking created.",
+        user,
+        booking,
+      });
     }
+
+    // New user — save unverified user
+    user = new UserModel({
+      name,
+      phone,
+      email,
+      isVerified: false,
+    });
+    await user.save();
+
     const booking = new Booking({
       name,
       phone,
@@ -29,17 +45,47 @@ export const partialBooking = async (req, res) => {
     });
 
     await booking.save();
-     res.status(201).json({
-      message: `Partial Booking Created (${adminMessage})`,
-      data: booking,
+
+    return res.status(201).json({
+      message: "New user saved and partial booking created.",
+      user,
+      booking,
+    });
+  } catch (error) {
+    return res.status(400).json({ message: error.message });
+  }
+};
+
+export const sendOrVerifyOtp = async (req, res) => {
+  const { phone, code } = req.body;
+
+  try {
+    const user = await UserModel.findOne({ phone });
+    if (!user) throw new Error("User not found");
+
+    if (!code) {
+      const sentCode = await sendVerificationCode(phone);
+      return res.status(200).json({
+        message: "OTP sent successfully",
+        code: sentCode,
+      });
+    }
+
+    await verifyCode({ phone, code, purpose: "verifyOtp" });
+
+    user.isVerified = true;
+    await user.save();
+
+    return res.status(200).json({
+      message: "OTP verified. User is now verified.",
       user,
     });
   } catch (error) {
-    res
-      .status(500)
-      .json({ message: "Partial Booking not done", error: error.message });
+    return res.status(400).json({ message: error.message });
   }
 };
+
+
 // create booking
 export const createBooking = async (req, res) => {
   const {
@@ -47,7 +93,7 @@ export const createBooking = async (req, res) => {
     phone,
     email,
     bookingPurpose,
-    bookingDate,
+    bookingDate,  
     timeSlot,
     adult,
     child,
@@ -316,3 +362,5 @@ export const bookingConfirmation = async (req, res) => {
       .json({ message: "Booking Confirmation Failed", error: error.message });
   }
 };
+
+

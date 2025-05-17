@@ -52,13 +52,13 @@ const bookingSchema = new mongoose.Schema ({
     type: Date,
     default: Date.now,
   },
-  otp: {
-    type: String
-  },
-  otpVerified: {
-    type: Boolean,
-    default: false,
-  },
+  // otp: {
+  //   type: String
+  // },
+  // otpVerified: {
+  //   type: Boolean,
+  //   default: false,
+  // },
  
   isOnline: {
     type: Boolean,
