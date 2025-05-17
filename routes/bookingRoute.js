@@ -1,6 +1,7 @@
 import express from "express";
 import { 
     partialBooking,
+    sendOrVerifyOtp,
     createBooking,
     getAllBooking,
     getBookingById,
@@ -13,6 +14,7 @@ import { authenticate } from "../middleware/authenticate.js";
 const router = express.Router();
 
 router.post('/partial', authenticate, partialBooking);
+router.post('/', authenticate, sendOrVerifyOtp)
 router.post('/', authenticate, createBooking);
 router.get('/', authenticate, getAllBooking);
 router.get('/:id', authenticate, getBookingById);

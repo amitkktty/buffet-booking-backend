@@ -1,6 +1,7 @@
 import UserModel from "../models/userRegister.js";
+import { verifyCode, sendVerificationCode } from "../services/verficationService.js";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
+
 
 // user registration
 export const registerUser = async (req, res) => {
@@ -51,51 +52,27 @@ export const loginUser = async (req, res) => {
 };
 
 
-export const forgotPassword = async (req, res) => {
-  try {
-    const { phone, step, resetCode, newPassword } = req.body;
 
-    const user = await UserModel.findOne({ phone });
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
+export const forgotPassword = async (req, res) => {
+  const { phone, step, code, newPassword } = req.body;
+
+  try {
+    if (step === "send") {
+      const sentCode = await sendVerificationCode(phone);
+      return res.json({ message: "Code sent", code: sentCode }); // for testing
     }
 
-    
     if (step === "reset") {
-      if (!resetCode || !newPassword) {
-        return res.status(400).json({ message: "Reset code and new password required" });
-      }
-
-      if (user.resetCode !== resetCode.toString()) {
-        return res.status(400).json({ message: "Invalid reset code"});
-      }
-
-      if (Date.now() > user.resetCodeExpire) {
-        return res.status(400).json({ message: "Reset code expired" });
-      }
-
-      const hashedPassword = await bcrypt.hash(newPassword, 10);
-      user.password = hashedPassword;
-      user.resetCode = undefined;
-      user.resetCodeExpire = undefined;
-      await user.save();
+      await verifyCode({ phone, code, purpose: "resetPassword", newPassword });
       return res.json({ message: "Password reset successful" });
     }
 
-   
-    if (step === "send") {
-      const code = "1234"
-      user.resetCode = code;
-      user.resetCodeExpire = Date.now() + 10 * 60 * 1000;
-      await user.save();
-
-      return res.json({ message: "Reset code sent to your phone", data: code });
-    }
-    return res.status(400).json({ message: "Invalid step"});
+    return res.status(400).json({ message: "Invalid step" });
   } catch (error) {
-    return res.status(500).json({ message: "Forgot password failed", error: error.message });
+    return res.status(500).json({ message: error.message });
   }
 };
+
 
 // update user
 export const updateUser = async (req, res) => {
@@ -193,10 +170,3 @@ export const getAllUserById = async (req, res) => {
     
   }
 }
-
-
-
-
-
-
-  // "password": "raj@gmail.com"

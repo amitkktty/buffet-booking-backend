@@ -27,13 +27,15 @@ const userModelSchema = new mongoose.Schema({
     type: String,
    
   },
-  resetCode: {
-    type: String,
-    default: null,
+  verificationCode: { 
+    type: String 
   },
-  resetCodeExpire: {
-    type: Date,
-    default: null,
+  verificationCodeExpire: {
+    type: Date
+  },
+  isVerified: {
+    type: Boolean,
+    default: false,
   },
   
   role: {
