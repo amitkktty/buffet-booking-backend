@@ -13,7 +13,7 @@ export const createOrder = async (req, res) => {
         .status(400)
         .json({ success: false, message: "Invalid amount or branchUUID" });
     }
-
+    
     const branchSecret = await BranchSecret.findOne({ branchUUID });
     if (!branchSecret) {
       return res

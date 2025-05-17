@@ -88,3 +88,31 @@ export const updateBranchSecret = async (req, res) => {
     });
   }
 };
+
+export const deleteBranchEntry = async (req, res) => {
+  try {
+    const { branchUUID } = req.params;
+    const deletedBranchSecret = await Branch.findOneAndDelete({ branchUUID });
+
+    if (!deletedBranchSecret) {
+      return res.status(404).json({
+        status: "error",
+        message: "Branch not found",
+        data: null,
+      });
+    }
+
+    res.status(200).json({
+      status: "success",
+      message: "Branch deleted successfully",
+      data: deletedBranch,
+    });
+  } catch (err) {
+    console.error("Error in deleteBranch:", err);
+    res.status(500).json({
+      status: "error",
+      message: "Failed to delete branch",
+      data: err.message,
+    });
+  }
+};
