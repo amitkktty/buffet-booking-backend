@@ -1,5 +1,6 @@
 import Branch from "../models/Branch.js";
 import Slot from "../models/Slot.js";
+import BranchSecret from "../models/BranchSecret.js";
 
 // CREATE a new branch (super admin only)
 export const createBranch = async (req, res) => {
@@ -36,6 +37,7 @@ export const createBranch = async (req, res) => {
     });
 
     await branch.save();
+    
     res.status(201).json({
       status: "success",
       message: "Branch created",
@@ -169,6 +171,8 @@ export const getAllBranchesBasicInfo = async (req, res) => {
 export const deleteBranch = async (req, res) => {
   try {
     const { branchUUID } = req.params;
+
+    // Delete the branch
     const deletedBranch = await Branch.findOneAndDelete({ branchUUID });
 
     if (!deletedBranch) {
@@ -179,9 +183,13 @@ export const deleteBranch = async (req, res) => {
       });
     }
 
+    // Delete related slots and secrets
+    await Slot.deleteMany({ branchUUID });
+    await BranchSecret.deleteOne({ branchUUID });
+
     res.status(200).json({
       status: "success",
-      message: "Branch deleted successfully",
+      message: "Branch and related data deleted successfully",
       data: deletedBranch,
     });
   } catch (err) {
@@ -193,3 +201,4 @@ export const deleteBranch = async (req, res) => {
     });
   }
 };
+

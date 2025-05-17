@@ -1,42 +1,6 @@
 import Slot from "../models/Slot.js";
 import Branch from "../models/Branch.js"; 
 
-// Get all slots for a branch (optionally filtered by date range)
-export const getSlotsByBranch = async (req, res) => {
-  try {
-    const { branchUUID } = req.params;
-    const { startDate, endDate } = req.query; // Optional date filters
-
-    let filter = { branchUUID };
-    if (startDate && endDate) {
-      filter.slotTime = {
-        $gte: new Date(startDate),
-        $lt: new Date(endDate),
-      };
-    }
-
-    const slots = await Slot.find(filter).sort({ slotTime: 1 });
-    res.json(slots);
-  } catch (error) {
-    res.status(500).json({ message: "Error fetching slots", error });
-  }
-};
-
-// Get a single slot by slotUUID (and branchUUID for safety)
-export const getSlotById = async (req, res) => {
-  try {
-    const { slotUUID } = req.params;
-    // const { branchUUID } = req.query; // for extra validation
-
-    const slot = await Slot.findOne({ slotUUID });
-    if (!slot) return res.status(404).json({ message: "Slot not found" });
-
-    res.json(slot);
-  } catch (error) {
-    res.status(500).json({ message: "Error fetching slot", error });
-  }
-};
-
 // Create a new slot for a branch
 export const createSlot = async (req, res) => {
   try {
@@ -92,7 +56,44 @@ export const createSlot = async (req, res) => {
   }
 };
 
+// Get all slots for a branch (optionally filtered by date range)
+export const getSlotsByBranch = async (req, res) => {
+  try {
+    const { branchUUID } = req.params;
+    const { startDate, endDate } = req.query; // Optional date filters
 
+    let filter = { branchUUID };
+    if (startDate && endDate) {
+      filter.slotTime = {
+        $gte: new Date(startDate),
+        $lt: new Date(endDate),
+      };
+    }
+
+    const slots = await Slot.find(filter).sort({ slotTime: 1 });
+    res.json(slots);
+  } catch (error) {
+    res.status(500).json({ message: "Error fetching slots", error });
+  }
+};
+
+// Get a single slot by slotUUID (and branchUUID for safety)
+export const getSlotById = async (req, res) => {
+  try {
+    const { slotUUID } = req.params;
+    // const { branchUUID } = req.query; // for extra validation
+
+    const slot = await Slot.findOne({ slotUUID });
+    if (!slot) return res.status(404).json({ message: "Slot not found" });
+
+    res.json({
+      status: "success",
+      "data": slot}
+    );
+  } catch (error) {
+    res.status(500).json({ message: "Error fetching slot", error });
+  }
+};
 
 // Update a single slot by slotUUID
 export const updateSlot = async (req, res) => {
