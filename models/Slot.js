@@ -13,6 +13,8 @@ const slotSchema = new mongoose.Schema(
       type: String,
       required: true,
       index: true,
+      // Optional: make it a reference if you want to populate
+      // ref: "Branch"
     },
     slotTime: {
       type: String,
@@ -21,7 +23,7 @@ const slotSchema = new mongoose.Schema(
     },
     durationMinutes: {
       type: Number,
-      default: 60,
+      default: 90,
     },
     totalTables: {
       type: Number,
@@ -30,69 +32,15 @@ const slotSchema = new mongoose.Schema(
     availableTables: {
       type: Number,
       required: true,
-      validate: {
-        validator: function (value) {
-          // When saving, `this` refers to the document
-          return value <= this.totalTables;
-        },
-        message: "Available tables cannot exceed total tables",
-      },
     },
     isActive: {
       type: Boolean,
       default: true,
     },
   },
-  { timestamps: true }
+  { timestamps: true } // Adds createdAt and updatedAt
 );
-
 // Prevent duplicate slots for the same branch/time
 slotSchema.index({ branchUUID: 1, slotTime: 1 }, { unique: true });
-
-/**
- * Middleware: Validate availableTables <= totalTables on updates
- */
-function validateAvailableVsTotal(next) {
-  const update = this.getUpdate();
-
-  // Use `$set` if present, else root-level
-  const data = update.$set || update;
-
-  const total = data.totalTables;
-  const available = data.availableTables;
-
-  // Only check if both are being updated
-  if (typeof total === "number" && typeof available === "number") {
-    if (available > total) {
-      return next(new Error("Available tables cannot exceed total tables"));
-    }
-  }
-
-  // If only availableTables is being updated, get current totalTables
-  if (typeof available === "number" && typeof total !== "number") {
-    this.model.findOne(this.getQuery()).then((doc) => {
-      if (!doc) return next(); // Skip if document doesn't exist
-      if (available > doc.totalTables) {
-        return next(new Error("Available tables cannot exceed total tables"));
-      }
-      return next();
-    }).catch(err => next(err));
-    return; // prevent fallthrough
-  }
-
-  next();
-}
-
-// Apply middleware on update operations
-slotSchema.pre("findOneAndUpdate", validateAvailableVsTotal);
-slotSchema.pre("updateOne", validateAvailableVsTotal);
-slotSchema.pre("updateMany", validateAvailableVsTotal); // optional
-slotSchema.pre("update", validateAvailableVsTotal);     // legacy
-slotSchema.pre("save", function (next) {
-  if (this.availableTables > this.totalTables) {
-    return next(new Error("Available tables cannot exceed total tables"));
-  }
-  next();
-});
 
 export default mongoose.model("Slot", slotSchema);

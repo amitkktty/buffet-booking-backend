@@ -1,5 +1,5 @@
 import Slot from "../models/Slot.js";
-import Branch from "../models/Branch.js";
+import Branch from "../models/Branch.js"; 
 
 // Create a new slot for a branch
 export const createSlot = async (req, res) => {
@@ -9,10 +9,7 @@ export const createSlot = async (req, res) => {
 
     const branch = await Branch.findOne({ branchUUID });
     if (!branch) {
-      return res.status(404).json({
-        status: "error",
-        message: "Branch not found",
-      });
+      return res.status(404).json({ message: "Branch not found" });
     }
 
     const slotsToInsert = [];
@@ -25,6 +22,7 @@ export const createSlot = async (req, res) => {
         availableTables,
       } = slot;
 
+      // Validation
       if (!slotTime || totalTables == null || availableTables == null) {
         continue;
       }
@@ -43,35 +41,26 @@ export const createSlot = async (req, res) => {
     }
 
     if (slotsToInsert.length === 0) {
-      return res.status(400).json({
-        status: "error",
-        message: "No valid slots to insert",
-      });
+      return res.status(400).json({ message: "No valid slots to insert" });
     }
 
     const inserted = await Slot.insertMany(slotsToInsert, { ordered: false });
 
     return res.status(201).json({
-      status: "success",
       message: `Inserted ${inserted.length} slot(s) successfully`,
-      data: inserted,
+      slots: inserted,
     });
   } catch (error) {
     if (error.code === 11000 || error.writeErrors) {
       const insertedCount = error.result?.nInserted || 0;
-      const duplicates = error.writeErrors?.map((e) => e.err.op.slotTime);
+      const duplicates = error.writeErrors?.map(e => e.err.op.slotTime);
       return res.status(207).json({
-        status: "error",
-        message: `Partial success. ${insertedCount} slot(s) inserted. Duplicates skipped.`,
-        data: { duplicates },
+        message: `Slots inserted (${insertedCount}),  Duplicates skipped`,
+        duplicates,
       });
     }
 
-    res.status(500).json({
-      status: "error",
-      message: "Error creating slots",
-      data: error,
-    });
+    res.status(500).json({ message: "Error creating slots", error });
   }
 };
 
@@ -79,10 +68,9 @@ export const createSlot = async (req, res) => {
 export const getSlotsByBranch = async (req, res) => {
   try {
     const { branchUUID } = req.params;
-    const { startDate, endDate } = req.query;
+    const { startDate, endDate } = req.query; // Optional date filters
 
-    const filter = { branchUUID };
-
+    let filter = { branchUUID };
     if (startDate && endDate) {
       filter.slotTime = {
         $gte: new Date(startDate),
@@ -91,45 +79,27 @@ export const getSlotsByBranch = async (req, res) => {
     }
 
     const slots = await Slot.find(filter).sort({ slotTime: 1 });
-
-    return res.json({
-      status: "success",
-      message: "Slots fetched successfully",
-      data: slots,
-    });
+    res.json(slots);
   } catch (error) {
-    res.status(500).json({
-      status: "error",
-      message: "Error fetching slots",
-      data: error,
-    });
+    res.status(500).json({ message: "Error fetching slots", error });
   }
 };
 
-// Get a single slot by slotUUID
+// Get a single slot by slotUUID (and branchUUID for safety)
 export const getSlotById = async (req, res) => {
   try {
     const { slotUUID } = req.params;
+    // const { branchUUID } = req.query; // for extra validation
 
     const slot = await Slot.findOne({ slotUUID });
-    if (!slot) {
-      return res.status(404).json({
-        status: "error",
-        message: "Slot not found",
-      });
-    }
+    if (!slot) return res.status(404).json({ message: "Slot not found" });
 
-    return res.json({
+    res.json({
       status: "success",
-      message: "Slot fetched successfully",
-      data: slot,
-    });
+      "data": slot}
+    );
   } catch (error) {
-    res.status(500).json({
-      status: "error",
-      message: "Error fetching slot",
-      data: error,
-    });
+    res.status(500).json({ message: "Error fetching slot", error });
   }
 };
 
@@ -138,7 +108,8 @@ export const updateSlot = async (req, res) => {
   try {
     const { slotUUID } = req.params;
     const updateData = { ...req.body };
-    delete updateData.slotUUID;
+    delete updateData.slotUUID;  // protect primary key
+  
 
     const updatedSlot = await Slot.findOneAndUpdate(
       { slotUUID },
@@ -146,89 +117,45 @@ export const updateSlot = async (req, res) => {
       { new: true, runValidators: true }
     );
 
-    if (!updatedSlot) {
-      return res.status(404).json({
-        status: "error",
-        message: "Slot not found",
-      });
-    }
+    if (!updatedSlot) return res.status(404).json({ message: "Slot not found" });
 
-    return res.json({
-      status: "success",
-      message: "Slot updated successfully",
-      data: updatedSlot,
-    });
+    res.json(updatedSlot);
   } catch (error) {
+    // Duplicate slotTime error
     if (error.code === 11000) {
-      return res.status(409).json({
-        status: "error",
-        message: "Slot time conflict for this branch",
-      });
+      return res.status(409).json({ message: "Slot time conflict for this branch" });
     }
-
-    res.status(500).json({
-      status: "error",
-      message: "Error updating slot",
-      data: error.message || error,
-    });
+    res.status(500).json({ message: "Error updating slot", error });
   }
 };
 
-// Bulk update slots for a branch
+// Bulk update slots for a branch (e.g., set isActive=false on all slots)
 export const bulkUpdateSlots = async (req, res) => {
   try {
     const { branchUUID } = req.params;
     const updateData = req.body;
 
     if (!branchUUID) {
-      return res.status(400).json({
-        status: "error",
-        message: "branchUUID is required",
-      });
+      return res.status(400).json({ message: "branchUUID is required" });
     }
 
-    const result = await Slot.updateMany({ branchUUID }, updateData, {
-      runValidators: true,
-    });
-
-    return res.json({
-      status: "success",
-      message: `Updated ${result.modifiedCount} slot(s)`,
-      data: result,
-    });
+    const result = await Slot.updateMany({ branchUUID }, updateData);
+    res.json({ message: `Updated ${result.modifiedCount} slots` });
   } catch (error) {
-    res.status(500).json({
-      status: "error",
-      message: "Error bulk updating slots",
-      data: error,
-    });
+    res.status(500).json({ message: "Error bulk updating slots", error });
   }
 };
 
-// Delete a slot by slotUUID
+// Delete a slot by slotUUID (optional)
 export const deleteSlot = async (req, res) => {
   try {
     const { slotUUID } = req.params;
 
     const deleted = await Slot.findOneAndDelete({ slotUUID });
+    if (!deleted) return res.status(404).json({ message: "Slot not found" });
 
-    if (!deleted) {
-      return res.status(404).json({
-        status: "error",
-        message: "Slot not found",
-      });
-    }
-
-    return res.json({
-      status: "success",
-      message: "Slot deleted successfully",
-      data: deleted,
-    });
+    res.json({ message: "Slot deleted successfully" });
   } catch (error) {
-    res.status(500).json({
-      status: "error",
-      message: "Error deleting slot",
-      data: error,
-    });
+    res.status(500).json({ message: "Error deleting slot", error });
   }
 };
