@@ -2,18 +2,6 @@ import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import { v4 as uuidv4 } from "uuid";
 
-// Slot schema — represents individual time slots for booking
-const slotSchema = new mongoose.Schema({
-  branchUUID: {
-    type: String,
-    required: true,
-  },
-  date: { type: Date, required: true }, // e.g., 2025-05-15
-  time: { type: String, required: true }, // e.g., "12:00 PM - 2:00 PM"
-  totalTables: { type: Number, required: true },
-  availableTables: { type: Number, required: true },
-});
-
 // Branch schema — admin panel data and slots
 const branchSchema = new mongoose.Schema({
   branchUUID: {
@@ -46,7 +34,6 @@ const branchSchema = new mongoose.Schema({
   password: { type: String, required: true }, // Will be hashed before saving
   mapLink: { type: String, trim: true }, 
   isActive: { type: Boolean, default: true }, 
-  slots: [slotSchema], // Array of slot objects
 });
 
 // Hash the password before saving
