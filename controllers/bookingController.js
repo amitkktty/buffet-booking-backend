@@ -1,6 +1,7 @@
 import Booking from "../models/userBooking.js";
 import { v4 as uuidv4 } from "uuid";
 import UserModel from "../models/userRegister.js";
+import PaymentHistory from "../models/paymentHistory.js";
 import { verifyCode, sendVerificationCode } from "../services/verficationService.js";
 
 // partial booking
@@ -19,7 +20,7 @@ export const partialBooking = async (req, res) => {
         userId: user.id,
       });
 
-      await booking.save();
+      await booking.save();     
 
       return res.status(200).json({
         message: "User already exists. Partial booking created.",
@@ -100,6 +101,7 @@ export const createBooking = async (req, res) => {
     otp,
     isOnline,
     payment,
+    userId,
     branchUUID,
   } = req.body;
 
@@ -114,6 +116,7 @@ export const createBooking = async (req, res) => {
       timeSlot,
       adult,
       child,
+      userId,
       otp,
       isOnline,
       payment,
@@ -364,3 +367,77 @@ export const bookingConfirmation = async (req, res) => {
 };
 
 
+
+// for offline payement
+export const addOfflinePayment = async (req, res) => {
+  try {
+    const { bookingId, userId, branchUUID, paidAmount, paymentMode, receivedBy } = req.body;
+
+    if (!bookingId || !userId || !branchUUID || !paidAmount) {
+      return res.status(400).json({ message: "Missing required fields" });
+    }
+
+    // Step 1: Find booking
+    const booking = await Booking.findOne({ id: bookingId });
+
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+
+    // Step 2: Create payment history record
+    const payment = await PaymentHistory.create({
+      bookingId,
+      userId,
+      branchUUID,
+      paidAmount,
+      paymentMode,
+      receivedBy,
+    });
+
+    // Step 3: Update booking payment details
+    const newPaid = (Number(booking.payment.paidAmount) || 0) + Number(paidAmount);
+    const newDue = Math.max((booking.payment.amount || 0) - newPaid, 0);
+
+    booking.payment.paidAmount = newPaid;
+    booking.payment.dueAmount = newDue;
+
+    // If fully paid, update status
+    if (newDue === 0) {
+      booking.payment.status = "success";
+    }
+
+    await booking.save();
+
+    res.status(201).json({
+      message: "Offline payment recorded successfully",
+      payment,
+      updatedBookingPayment: booking.payment,
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
+
+// get all offline payments by user
+export const getOfflinePaymentsByUser = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    if (!userId) {
+      return res.status(400).json({ message: "User ID is required" });
+    }
+
+    const payments = await PaymentHistory.find({ userId });
+
+    if (!payments || payments.length === 0) {
+      return res.status(404).json({ message: "No payments found for this user" });
+    }
+
+    res.status(200).json({
+      message: "Offline payments fetched successfully",
+      payments,
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+};
