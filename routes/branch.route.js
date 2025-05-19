@@ -6,7 +6,6 @@ import {
   updateBranchInfo,
   getAllBranchesBasicInfo,
   deleteBranch,
-  createBranchWithSecretsAndSlots
 } from "../controllers/branchController.js";
 
 // import { authorize } from "../middleware/auth.js";
@@ -16,8 +15,6 @@ const router = express.Router();
 
 // Super Admin creates branch
 router.post("/", authenticate, createBranch);
-
-router.post("/create", createBranchWithSecretsAndSlots);
 
 // Anyone logged in can view branches
 router.get("/", getBranches);
