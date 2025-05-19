@@ -19,7 +19,8 @@ export const createBranch = async (req, res) => {
       email,
       password,
       mapLink,
-      branchSecret, // { razorpayKey, razorpaySecret } optional
+      razorpayKey, 
+      razorpaySecret,// { razorpayKey, razorpaySecret } optional
       slots, // optional array of slot objects
     } = req.body;
 
@@ -41,11 +42,11 @@ export const createBranch = async (req, res) => {
     await branch.save();
 
     // 2. Create BranchSecret if provided
-    if (branchSecret && branchSecret.razorpayKey && branchSecret.razorpaySecret) {
+    if (razorpayKey && razorpaySecret) {
       const secret = new BranchSecret({
         branchUUID: branch.branchUUID,
-        razorpayKey: branchSecret.razorpayKey,
-        razorpaySecret: branchSecret.razorpaySecret,
+        razorpayKey: razorpayKey,
+        razorpaySecret: razorpaySecret,
       });
       await secret.save();
     }
