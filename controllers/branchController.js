@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Branch from "../models/Branch.js";
 import Slot from "../models/Slot.js";
 import BranchSecret from "../models/BranchSecret.js";
@@ -10,7 +11,6 @@ export const createBranch = async (req, res) => {
       name,
       authorizedPerson,
       address,
-      locality,
       city,
       state,
       pin,
@@ -25,7 +25,6 @@ export const createBranch = async (req, res) => {
       name,
       authorizedPerson,
       address,
-      locality,
       city,
       state,
       pin,
@@ -37,7 +36,7 @@ export const createBranch = async (req, res) => {
     });
 
     await branch.save();
-    
+
     res.status(201).json({
       status: "success",
       message: "Branch created",
@@ -52,6 +51,57 @@ export const createBranch = async (req, res) => {
     });
   }
 };
+
+
+
+export const createBranchWithSecretsAndSlots = async (req, res) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+
+  try {
+    const { branchData, branchSecretData, slotsData } = req.body;
+
+    // 1. Create Branch
+    const branch = new Branch(branchData);
+    await branch.save({ session });
+
+    const branchUUID = branch.branchUUID;
+
+    // 2. Create BranchSecret
+    const branchSecret = new BranchSecret({
+      ...branchSecretData,
+      branchUUID,
+    });
+    await branchSecret.save({ session });
+
+    // 3. Create Slots
+    const slotsToInsert = slotsData.map((slot) => ({
+      ...slot,
+      branchUUID,
+    }));
+
+    if (slotsToInsert.length > 0) {
+      await Slot.insertMany(slotsToInsert, { session });
+    }
+
+    // 4. Commit transaction
+    await session.commitTransaction();
+    session.endSession();
+
+    res.status(201).json({
+      message: "Branch, secrets, and slots created successfully",
+      branch: branch.toJSON(),
+    });
+
+  } catch (error) {
+    await session.abortTransaction();
+    session.endSession();
+
+    console.error("Branch creation failed:", error);
+    res.status(500).json({ message: "Failed to create branch", error: error.message });
+  }
+};
+
 
 // GET all branches
 export const getBranches = async (req, res) => {
