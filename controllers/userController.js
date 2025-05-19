@@ -59,7 +59,7 @@ export const forgotPassword = async (req, res) => {
   try {
     if (step === "send") {
       const sentCode = await sendVerificationCode(phone);
-      return res.json({ message: "Code sent", code: sentCode }); // for testing
+      return res.json({ message: "Code sent"});
     }
 
     if (step === "reset") {
@@ -89,10 +89,7 @@ export const updateUser = async (req, res) => {
   }
 };
 
-// this can be access by admin only
-export const getAdminData = (req, res) => {
-  res.json({ message: "Welcome Admin!", user: req.user });
-};
+
 
 // CRUD - delete user
 export const deleteUser = async(req, res) => {
