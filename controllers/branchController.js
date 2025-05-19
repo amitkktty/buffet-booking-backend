@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Branch from "../models/Branch.js";
 import Slot from "../models/Slot.js";
 import BranchSecret from "../models/BranchSecret.js";
@@ -18,9 +19,11 @@ export const createBranch = async (req, res) => {
       email,
       password,
       mapLink,
-      slots,
+      branchSecret, // { razorpayKey, razorpaySecret } optional
+      slots, // optional array of slot objects
     } = req.body;
 
+    // 1. Create branch
     const branch = new Branch({
       name,
       authorizedPerson,
@@ -33,11 +36,29 @@ export const createBranch = async (req, res) => {
       email,
       password,
       mapLink,
-      slots,
     });
 
     await branch.save();
-    
+
+    // 2. Create BranchSecret if provided
+    if (branchSecret && branchSecret.razorpayKey && branchSecret.razorpaySecret) {
+      const secret = new BranchSecret({
+        branchUUID: branch.branchUUID,
+        razorpayKey: branchSecret.razorpayKey,
+        razorpaySecret: branchSecret.razorpaySecret,
+      });
+      await secret.save();
+    }
+
+    // 3. Create Slots if provided
+    if (Array.isArray(slots) && slots.length > 0) {
+      const slotsToCreate = slots.map((slot) => ({
+        ...slot,
+        branchUUID: branch.branchUUID,
+      }));
+      await Slot.insertMany(slotsToCreate);
+    }
+
     res.status(201).json({
       status: "success",
       message: "Branch created",
@@ -53,7 +74,7 @@ export const createBranch = async (req, res) => {
   }
 };
 
-// GET all branches
+// GET all branches with their slots
 export const getBranches = async (req, res) => {
   try {
     // Fetch all branches
@@ -85,11 +106,13 @@ export const getBranches = async (req, res) => {
   }
 };
 
-// GET a branch by UUID
+// GET a branch by UUID with their slots
 export const getBranchByUUID = async (req, res) => {
   try {
     const { branchUUID } = req.params;
-    const branch = await Branch.findOne({ branchUUID }).select("-password");
+
+    // Fetch the branch without password
+    const branch = await Branch.findOne({ branchUUID }).select('-password');
 
     if (!branch) {
       return res.status(404).json({
@@ -99,16 +122,22 @@ export const getBranchByUUID = async (req, res) => {
       });
     }
 
+    // Fetch all active slots for this branch
+    const slots = await Slot.find({ branchUUID, isActive: true }).sort({ slotTime: 1 });
+
     res.status(200).json({
       status: "success",
-      message: "Branch details fetched",
-      data: branch,
+      message: "Branch details and slots fetched",
+      data: {
+        branch,
+        slots,
+      },
     });
   } catch (err) {
     console.error("Error in getBranchByUUID:", err);
     res.status(500).json({
       status: "error",
-      message: "Failed to fetch branch",
+      message: "Failed to fetch branch and slots",
       data: err.message,
     });
   }
