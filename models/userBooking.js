@@ -77,9 +77,6 @@ const bookingSchema = new mongoose.Schema ({
     },
     txnId: {
       type: String,
-      required: function () {
-        return this.isOnline;
-      },
       default: null,
     },
     razorpay_order_id: {

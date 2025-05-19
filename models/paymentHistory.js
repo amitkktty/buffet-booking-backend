@@ -34,6 +34,10 @@ const paymentHistorySchema = new mongoose.Schema ({
     type: Date,
     default: Date.now,
   },
+  txnId: {
+  type: String,
+  default: null
+  },
 });
 
 

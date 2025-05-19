@@ -5,7 +5,7 @@ import {
     loginUser, 
     forgotPassword,
     updateUser, 
-    getAdminData,
+    
     deleteUser, 
     getAllUser, 
     getAllUserById 
@@ -22,7 +22,7 @@ router.post("/login",authenticate, loginUser);
 router.post("/forgot-password", authenticate, forgotPassword);
 
 router.put("/update", authenticate, updateUser);
-router.get("/admin", authenticate, getAdminData);
+
 router.post('/partial', authenticate, partialBooking);
 
 router.delete("/:id",authenticate, deleteUser);

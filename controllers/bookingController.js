@@ -48,7 +48,7 @@ export const partialBooking = async (req, res) => {
     await booking.save();
 
     return res.status(201).json({
-      message: "New user saved and partial booking created.",
+      message: "New user created. Partial booking created.",
       user,
       booking,
     });
@@ -108,7 +108,7 @@ export const createBooking = async (req, res) => {
   try {
     const booking = new Booking({
       id: `SB-${uuidv4()}`,
-    name,
+      name,
       phone,
       email,
       bookingPurpose,
@@ -144,6 +144,7 @@ export const getAllBooking = async (req, res) => {
     year,
     search,
     source,
+    userId,
     bookingStatus,
     branchUUID,
     bookingMode,
@@ -205,10 +206,9 @@ export const getAllBooking = async (req, res) => {
     }
   }
 
-  // if (userId) {
-  //   filter.userId = userId;
-  //   isFilterApplied = true;
-  // }
+  if (userId) {
+    filter.userId = userId;
+  }
   if (branchUUID) {
     filter.branchId = branchUUID;
   }
@@ -366,12 +366,10 @@ export const bookingConfirmation = async (req, res) => {
   }
 };
 
-
-
-// for offline payement
+// for offline payement (We have multiple payment)
 export const addOfflinePayment = async (req, res) => {
   try {
-    const { bookingId, userId, branchUUID, paidAmount, paymentMode, receivedBy } = req.body;
+    const { bookingId, userId, branchUUID, paidAmount, paymentMode, receivedBy, txnId } = req.body;
 
     if (!bookingId || !userId || !branchUUID || !paidAmount) {
       return res.status(400).json({ message: "Missing required fields" });
@@ -391,6 +389,7 @@ export const addOfflinePayment = async (req, res) => {
       branchUUID,
       paidAmount,
       paymentMode,
+      txnId,
       receivedBy,
     });
 
@@ -418,7 +417,7 @@ export const addOfflinePayment = async (req, res) => {
   }
 };
 
-// get all offline payments by user
+// Multiple Payment History
 export const getOfflinePaymentsByUser = async (req, res) => {
   try {
     const { userId } = req.params;
