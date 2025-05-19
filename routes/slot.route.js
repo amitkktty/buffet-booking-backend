@@ -17,7 +17,7 @@ router.get("/branch/:branchUUID", getSlotsByBranch);
 router.get("/:slotUUID", getSlotById);
 
 // Create a new slot
-router.post("/", createSlot);
+router.post("/:branchUUID", createSlot);
 
 // Update a single slot by slotUUID
 router.patch("/:slotUUID", updateSlot);

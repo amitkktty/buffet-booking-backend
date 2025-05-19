@@ -23,7 +23,7 @@ const slotSchema = new mongoose.Schema(
     },
     durationMinutes: {
       type: Number,
-      default: 60,
+      default: 90,
     },
     totalTables: {
       type: Number,
@@ -40,7 +40,6 @@ const slotSchema = new mongoose.Schema(
   },
   { timestamps: true } // Adds createdAt and updatedAt
 );
-
 // Prevent duplicate slots for the same branch/time
 slotSchema.index({ branchUUID: 1, slotTime: 1 }, { unique: true });
 

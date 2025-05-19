@@ -4,55 +4,63 @@ import Branch from "../models/Branch.js";
 // Create a new slot for a branch
 export const createSlot = async (req, res) => {
   try {
-    const {
-      branchUUID,
-      slotTime,
-      durationMinutes,
-      totalTables,
-      availableTables,
-    } = req.body;
+    const { branchUUID } = req.params;
+    const slots = req.body.slots || [req.body];
 
-    // Basic validation
-    if (!branchUUID || !slotTime || totalTables == null || availableTables == null) {
-      return res.status(400).json({ message: "Missing required fields" });
-    }
-
-    // Validate table counts
-    if (availableTables > totalTables) {
-      return res.status(400).json({
-        message: "Available tables cannot exceed total tables",
-      });
-    }
-
-    // Fetch branch info
     const branch = await Branch.findOne({ branchUUID });
     if (!branch) {
       return res.status(404).json({ message: "Branch not found" });
     }
 
-    const newSlot = new Slot({
-      branchUUID,
-      branchName: branch.name,
-      branchAddress: branch.address,
-      slotTime: slotTime,
-      durationMinutes: durationMinutes || 90,
-      totalTables,
-      availableTables,
-    });
+    const slotsToInsert = [];
 
-    await newSlot.save();
+    for (const slot of slots) {
+      const {
+        slotTime,
+        durationMinutes = 90,
+        totalTables,
+        availableTables,
+      } = slot;
 
-    res.status(201).json({
-      message: "Slot created successfully",
-      slot: newSlot,
-    });
-  } catch (error) {
-    if (error.code === 11000) {
-      return res.status(409).json({
-        message: "Slot for this time already exists in branch",
+      // Validation
+      if (!slotTime || totalTables == null || availableTables == null) {
+        continue;
+      }
+
+      if (availableTables > totalTables) {
+        continue;
+      }
+
+      slotsToInsert.push({
+        branchUUID,
+        slotTime,
+        durationMinutes,
+        totalTables,
+        availableTables,
       });
     }
-    res.status(500).json({ message: "Error creating slot", error });
+
+    if (slotsToInsert.length === 0) {
+      return res.status(400).json({ message: "No valid slots to insert" });
+    }
+
+    const inserted = await Slot.insertMany(slotsToInsert, { ordered: false });
+
+    return res.status(201).json({
+      message: `Inserted ${inserted.length} slot(s) successfully`,
+      slots: inserted,
+    });
+  } catch (error) {
+    if (error.code === 11000 || error.writeErrors) {
+      const insertedCount = error.result?.nInserted || 0;
+      const duplicates = error.writeErrors?.map(e => e.err.op.slotTime);
+      return res.status(207).json({
+        message: `Slots inserted (${insertedCount}),  Duplicates skipped`,
+        duplicates,
+      });
+    }
+
+    res.status(500).json({ message: "Error creating slots", error });
   }
 };
 
