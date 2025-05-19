@@ -17,7 +17,7 @@ const branchSchema = new mongoose.Schema({
   city: { type: String, trim: true },
   state: { type: String, trim: true },
   pin: { type: String, trim: true },
-  contact: { type: String, trim: true },
+  contact: { type: String, required: true, unique: true, trim: true },
   email: {
     type: String,
     required: true,
@@ -32,6 +32,11 @@ const branchSchema = new mongoose.Schema({
     },
   },
   password: { type: String, required: true }, // Will be hashed before saving
+   role: {
+    type: String,
+    default: "branch",
+    immutable: true,
+  },
   mapLink: { type: String, trim: true }, 
   isActive: { type: Boolean, default: true }, 
 });
