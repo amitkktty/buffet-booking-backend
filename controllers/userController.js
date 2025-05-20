@@ -1,4 +1,5 @@
 import UserModel from "../models/userRegister.js";
+import Branch from "../models/Branch.js";
 import { verifyCode, sendVerificationCode } from "../services/verficationService.js";
 import bcrypt from "bcryptjs";
 
@@ -33,26 +34,49 @@ export const registerUser = async (req, res) => {
 
 // login user
 export const loginUser = async (req, res) => {
+  const { phone, password } = req.body;
+
   try {
-    const { phone, password } = req.body;
+    let user = await UserModel.findOne({ phone });
 
-    const user = await UserModel.findOne({ phone });
-    if (!user) return res.status(404).json({ message: "User not found" });
-
-    if (!user.password) {
-      return res.status(400).json({ message: "Password is missing or corrupted" });
+    if (user) {
+      const isMatch = await bcrypt.compare(password, user.password);
+      if (isMatch) {
+        return res.status(200).json({
+          message: "User login successful",
+          data: user,
+        });
+      } else {
+        return res.status(401).json({ message: "Incorrect password" });
+      }
     }
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(400).json({ message: "Invalid credentials" });
+    let branch = await Branch.findOne({ contact: phone });
 
-    res.json({ message: "Login successful", data: user });
+    if (branch) {
+      const isMatch = await bcrypt.compare(password, branch.password);
+      if (isMatch) {
+        return res.status(200).json({
+          message: "Branch login successful",
+          data: {
+          id: branch.branchUUID,
+          name: branch.name,
+          phone:branch.contact,
+          role: branch.role || "branch"
+          }
+        });
+      } else {
+        return res.status(401).json({ message: "Incorrect password" });
+      }
+    }
+    return res.status(404).json({ message: "User or Branch not found" });
   } catch (error) {
-    res.status(500).json({ message: "Login Unsuccessful", error: error.message });
+    console.error("Login error:", error);
+    return res.status(500).json({ message: "Server error", error: error.message });
   }
 };
 
 
-
+// forgot password 
 export const forgotPassword = async (req, res) => {
   const { phone, step, code, newPassword } = req.body;
 
