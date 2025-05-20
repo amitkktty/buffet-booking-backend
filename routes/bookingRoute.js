@@ -22,7 +22,7 @@ router.get('/', authenticate, getAllBooking);
 router.get('/:id', authenticate, getBookingById);
 router.get('/:id', authenticate, getBookingsByBranch);
 router.delete('/:id',authenticate, deleteBooking);
-router.put('/update/:id', authenticate, updateBooking);
+router.put('/updates/:id', authenticate, updateBooking);
 router.post('/confirm/:id', authenticate, bookingConfirmation);
 router.post('/payment-history', authenticate, addOfflinePayment);
 router.get('/payments/:userId', authenticate, getOfflinePaymentsByUser);
