@@ -11,7 +11,7 @@ const __dirname = path.dirname(__filename);
 const storage = multer.diskStorage({
   destination: path.join(__dirname, '../uploads'),
   filename: (req, file, cb) => {
-    const uniqueName = 'photo-' + Date.now() + path.extname(file.originalname);
+    const uniqueName = 'branchphoto-' + Date.now() + path.extname(file.originalname);
     cb(null, uniqueName);
   }
 });

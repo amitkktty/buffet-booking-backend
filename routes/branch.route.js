@@ -29,8 +29,6 @@ router.get("/:branchUUID", getBranchByUUID); // Fetch branch by UUID
 
 router.put("/:branchUUID", authenticate, updateBranchInfo);
 
-
-
 router.delete( "/:branchUUID",
   // Only admin should be allowed to delete
   deleteBranch

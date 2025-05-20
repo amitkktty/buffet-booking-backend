@@ -13,6 +13,7 @@ export const createSlot = async (req, res) => {
     }
 
     const slotsToInsert = [];
+    const skipped = [];
 
     for (const slot of slots) {
       const {
@@ -22,12 +23,13 @@ export const createSlot = async (req, res) => {
         availableTables,
       } = slot;
 
-      // Validation
       if (!slotTime || totalTables == null || availableTables == null) {
+        skipped.push({ ...slot, reason: "Missing required fields" });
         continue;
       }
 
       if (availableTables > totalTables) {
+        skipped.push({ ...slot, reason: "availableTables > totalTables" });
         continue;
       }
 
@@ -41,28 +43,39 @@ export const createSlot = async (req, res) => {
     }
 
     if (slotsToInsert.length === 0) {
-      return res.status(400).json({ message: "No valid slots to insert" });
+      return res.status(400).json({ message: "No valid slots to insert", skipped });
     }
 
-    const inserted = await Slot.insertMany(slotsToInsert, { ordered: false });
+    let inserted = [];
+    let duplicates = [];
 
-    return res.status(201).json({
-      message: `Inserted ${inserted.length} slot(s) successfully`,
+    try {
+      inserted = await Slot.insertMany(slotsToInsert, { ordered: false });
+    } catch (error) {
+      if (error.code === 11000 || error.writeErrors) {
+        inserted = error.result?.insertedDocs || [];
+        duplicates = error.writeErrors?.map(e => ({
+          slotTime: e.err.op.slotTime,
+          branchUUID: e.err.op.branchUUID,
+          reason: "Duplicate slotTime for this branch",
+        })) || [];
+      } else {
+        throw error;
+      }
+    }
+
+    return res.status(207).json({
+      message: `Inserted ${inserted.length} slot(s), some skipped`,
       slots: inserted,
+      skipped,
+      duplicates,
     });
   } catch (error) {
-    if (error.code === 11000 || error.writeErrors) {
-      const insertedCount = error.result?.nInserted || 0;
-      const duplicates = error.writeErrors?.map(e => e.err.op.slotTime);
-      return res.status(207).json({
-        message: `Slots inserted (${insertedCount}),  Duplicates skipped`,
-        duplicates,
-      });
-    }
-
+    console.error("Slot creation error:", error);
     res.status(500).json({ message: "Error creating slots", error });
   }
 };
+
 
 // Get all slots for a branch (optionally filtered by date range)
 export const getSlotsByBranch = async (req, res) => {
