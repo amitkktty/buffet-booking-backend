@@ -2,6 +2,8 @@ import express from 'express';
 import dotenv from 'dotenv';
 import connectDB from './config/db.js';
 import cors from 'cors';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 // Routes
 import bookingRoute from './routes/bookingRoute.js'
@@ -11,6 +13,9 @@ import userRoute from './routes/userRoutes.js';
 import branchSecretRoutes from './routes/branchSecret.route.js';
 import slotRoutes from './routes/slot.route.js';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 dotenv.config();
 connectDB();
 
@@ -18,6 +23,9 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+
+// Serve uploaded images statically
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 // routes
 app.use('/api/user', userRoute);
 app.use('/api/booking', bookingRoute);

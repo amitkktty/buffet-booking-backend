@@ -38,6 +38,10 @@ const branchSchema = new mongoose.Schema({
     immutable: true,
     
   },
+    displayPhoto: {
+    type: String, // this will store the file path or URL
+    default: ''   // optional: empty string if no photo uploaded
+  },
   mapLink: { type: String, trim: true, required: true, }, 
   isActive: { type: Boolean, default: true }, 
 });

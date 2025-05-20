@@ -19,10 +19,13 @@ export const createBranch = async (req, res) => {
       email,
       password,
       mapLink,
-      razorpayKey, 
+      razorpayKey,
       razorpaySecret,
-      slots, // optional array of slot objects
+      slots,
     } = req.body;
+
+    // Get photo path from multer
+    const displayPhoto = req.file ? `/uploads/${req.file.filename}` : '';
 
     // 1. Create branch
     const branch = new Branch({
@@ -37,21 +40,22 @@ export const createBranch = async (req, res) => {
       email,
       password,
       mapLink,
+      displayPhoto, // <-- save uploaded photo path
     });
 
     await branch.save();
 
-    // 2. Create BranchSecret if provided
+    // 2. Save razorpay secret if provided
     if (razorpayKey && razorpaySecret) {
       const secret = new BranchSecret({
         branchUUID: branch.branchUUID,
-        razorpayKey: razorpayKey,
-        razorpaySecret: razorpaySecret,
+        razorpayKey,
+        razorpaySecret,
       });
       await secret.save();
     }
 
-    // 3. Create Slots if provided
+    // 3. Save slots if provided
     if (Array.isArray(slots) && slots.length > 0) {
       const slotsToCreate = slots.map((slot) => ({
         ...slot,
@@ -74,6 +78,7 @@ export const createBranch = async (req, res) => {
     });
   }
 };
+
 
 // GET all branches with their slots
 export const getBranches = async (req, res) => {
@@ -180,8 +185,10 @@ export const updateBranchInfo = async (req, res) => {
 
 // Get All Branches (UUID, Name, Contact)
 export const getAllBranchesBasicInfo = async (req, res) => {
+  console.log("basic-info")
   try {
     const branches = await Branch.find({}, "branchUUID name contact");
+    console.log("basic-info2")
     res.status(200).json({
       status: "success",
       message: "Basic branch info fetched",
@@ -196,6 +203,20 @@ export const getAllBranchesBasicInfo = async (req, res) => {
     });
   }
 };
+
+export const uploadBranchPhoto = async (req, res) => {
+  try {
+    const branchAdmin = await BranchAdmin.findById(req.params.id);
+    if (!branchAdmin) return res.status(404).send('Branch admin not found');
+
+    branchAdmin.displayPhoto = `/uploads/${req.file.filename}`;
+    await branchAdmin.save();
+
+    res.json({ message: 'Photo uploaded successfully', path: branchAdmin.displayPhoto });
+  } catch (err) {
+    res.status(500).send(err.message);
+  }
+}
 
 // DELETE a branch
 export const deleteBranch = async (req, res) => {
