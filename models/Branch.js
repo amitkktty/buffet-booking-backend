@@ -13,10 +13,10 @@ const branchSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true }, // Branch Name
   authorizedPerson: { type: String, required: true, trim: true }, // Manager or Owner
   address: { type: String, required: true, trim: true },
-  locality: { type: String, trim: true },
-  city: { type: String, trim: true },
-  state: { type: String, trim: true },
-  pin: { type: String, trim: true },
+  locality: { type: String,required: true, trim: true },
+  city: { type: String,required: true, trim: true },
+  state: { type: String,required: true, trim: true },
+  pin: { type: String,required: true, trim: true },
   contact: { type: String, required: true, unique: true, trim: true },
   email: {
     type: String,
@@ -36,8 +36,9 @@ const branchSchema = new mongoose.Schema({
     type: String,
     default: "branch",
     immutable: true,
+    
   },
-  mapLink: { type: String, trim: true }, 
+  mapLink: { type: String, trim: true, required: true, }, 
   isActive: { type: Boolean, default: true }, 
 });
 

@@ -20,7 +20,7 @@ export const createBranch = async (req, res) => {
       password,
       mapLink,
       razorpayKey, 
-      razorpaySecret,// { razorpayKey, razorpaySecret } optional
+      razorpaySecret,
       slots, // optional array of slot objects
     } = req.body;
 

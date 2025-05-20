@@ -6,7 +6,7 @@ import {
   updateBranchInfo,
   getAllBranchesBasicInfo,
   deleteBranch,
-} from "../controllers/branchController.js";
+} from "../controllers/branchController.js"; 
 
 // import { authorize } from "../middleware/auth.js";
 import { authenticate } from "../middleware/authenticate.js";
