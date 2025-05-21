@@ -167,12 +167,21 @@ export const getAllBooking = async (req, res) => {
     const start = new Date(startDate);
     const end = new Date(endDate);
     filter.bookingDate = { $gte: start, $lte: end };
+    if (isLead) {
+      filter.bookingDate = { $gte: start, $lte: end };
+    } else {
+      filter.bookDate = { $gte: start, $lte: end };
+    }
     isFilterApplied = true;
   }
   if (year) {
     const yearStart = new Date(`${year}-01-01`);
     const yearEnd = new Date(`${year}-12-31`);
-    filter.bookingDate = { $gte: yearStart, $lte: yearEnd };
+    if (isLead) {
+      filter.bookDate = { $gte: yearStart, $lte: yearEnd };
+    } else {
+      filter.bookingDate = { $gte: yearStart, $lte: yearEnd };
+    }
     isFilterApplied = true;
   }
   if (search) {
@@ -183,7 +192,7 @@ export const getAllBooking = async (req, res) => {
     ];
     isFilterApplied = true;
   }
-  if (source) {
+  if (source && !isLead) {
     if (source === "online") {
       filter.isOnline = true;
       isFilterApplied = true;
@@ -193,11 +202,11 @@ export const getAllBooking = async (req, res) => {
       isFilterApplied = true;
     }
   }
-  if (bookingStatus) {
+  if (bookingStatus && !isLead) {
     filter.bookingStatus = bookingStatus;
     isFilterApplied = true;
   }
-  if (bookingMode) {
+  if (bookingMode && !isLead) {
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
 
@@ -213,7 +222,7 @@ export const getAllBooking = async (req, res) => {
     }
   }
 
-  if (userId) {
+  if (userId && !isLead) {
     filter.userId = userId;
   }
   if (branchUUID) {
@@ -226,17 +235,19 @@ export const getAllBooking = async (req, res) => {
       .skip((pageNum - 1) * limitNum)
       .limit(limitNum)
       .exec();
-      console.log("Booking fetched", bookings);
-       const bookingPaymentData = await Promise.all(
-            bookings.map(async (booking) => {
-              const paymentHistories = await PaymentHistory.find({ bookingId: booking.id });
-              return {
-                ...booking.toObject(), 
-                paymentHistories,
-              };
-            })
-          );
-          console.log("payment history", bookingPaymentData);
+    console.log("Booking fetched", bookings);
+    const bookingPaymentData = await Promise.all(
+      bookings.map(async (booking) => {
+        const paymentHistories = await PaymentHistory.find({
+          bookingId: booking.id,
+        });
+        return {
+          ...booking.toObject(),
+          paymentHistories,
+        };
+      })
+    );
+    console.log("payment history", bookingPaymentData);
     const totalBookings = await Booking.countDocuments(filter);
     const minMax = await Booking.aggregate([
       {
@@ -255,7 +266,7 @@ export const getAllBooking = async (req, res) => {
     }
     res.status(200).json({
       message: "All Bookings fetched successfully",
-      data:bookingPaymentData,
+      data: bookingPaymentData,
       totalBookings,
       currentPage: pageNum,
       totalPages: Math.ceil(totalBookings / limitNum),
@@ -380,13 +391,7 @@ export const bookingConfirmation = async (req, res) => {
 // for offline payement (We have multiple payment)
 export const addOfflinePayment = async (req, res) => {
   try {
-    const {
-      bookingId,
-      userId,
-      branchUUID,
-      paidAmount,
-      txnId,
-    } = req.body;
+    const { bookingId, userId, branchUUID, paidAmount, txnId } = req.body;
 
     if (!bookingId || !userId || !branchUUID || !paidAmount) {
       return res.status(400).json({ message: "Missing required fields" });
