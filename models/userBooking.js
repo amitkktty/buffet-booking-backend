@@ -75,7 +75,7 @@ const bookingSchema = new mongoose.Schema({
     enum: ["confirmed", "pending", "rejected", "transfer requested"],
     default: "pending",
   },
-  payments:[paymentHistory],
+  payments:[],
   isInfoCompleted: {
     type: Boolean,
     default: false,
