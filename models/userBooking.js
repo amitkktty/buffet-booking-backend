@@ -56,7 +56,7 @@ const bookingSchema = new mongoose.Schema({
   },
   bookingDate: {
     type: Date,
-    default: null,
+    default: "",
   },
   timeSlot: {
     type: String,
