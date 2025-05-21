@@ -166,11 +166,10 @@ export const getAllBooking = async (req, res) => {
   if (startDate && endDate) {
     const start = new Date(startDate);
     const end = new Date(endDate);
-    filter.bookingDate = { $gte: start, $lte: end };
     if (isLead) {
-      filter.bookingDate = { $gte: start, $lte: end };
-    } else {
       filter.bookDate = { $gte: start, $lte: end };
+    } else {
+      filter.bookingDate = { $gte: start, $lte: end };
     }
     isFilterApplied = true;
   }
@@ -249,12 +248,13 @@ export const getAllBooking = async (req, res) => {
     );
     console.log("payment history", bookingPaymentData);
     const totalBookings = await Booking.countDocuments(filter);
+    const dateField = isLead ? "$bookDate" : "$bookingDate";
     const minMax = await Booking.aggregate([
       {
         $group: {
           _id: null,
-          minDate: { $min: "$bookingDate" },
-          maxDate: { $max: "$bookingDate" },
+          minDate: { $min: dateField },
+          maxDate: { $max: dateField },
         },
       },
     ]);
