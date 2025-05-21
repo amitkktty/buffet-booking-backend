@@ -13,10 +13,10 @@ const branchSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true }, // Branch Name
   authorizedPerson: { type: String, required: true, trim: true }, // Manager or Owner
   address: { type: String, required: true, trim: true },
-  locality: { type: String, trim: true },
-  city: { type: String, trim: true },
-  state: { type: String, trim: true },
-  pin: { type: String, trim: true },
+  locality: { type: String,required: true, trim: true },
+  city: { type: String,required: true, trim: true },
+  state: { type: String,required: true, trim: true },
+  pin: { type: String,required: true, trim: true },
   contact: { type: String, required: true, unique: true, trim: true },
   email: {
     type: String,
@@ -36,8 +36,13 @@ const branchSchema = new mongoose.Schema({
     type: String,
     default: "branch",
     immutable: true,
+    
   },
-  mapLink: { type: String, trim: true }, 
+    displayPhoto: {
+    type: String, // this will store the file path or URL
+    default: ''   // optional: empty string if no photo uploaded
+  },
+  mapLink: { type: String, trim: true, required: true, }, 
   isActive: { type: Boolean, default: true }, 
 });
 
@@ -56,8 +61,8 @@ branchSchema.pre("save", async function (next) {
 // Clean up API responses
 branchSchema.set("toJSON", {
   transform: function (doc, ret) {
-    // ret.id = ret._id;
-    // delete ret._id;
+    ret.id = ret._id;
+    delete ret._id;
     delete ret.__v;
     delete ret.password;
     return ret;

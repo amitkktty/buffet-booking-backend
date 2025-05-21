@@ -2,6 +2,8 @@ import mongoose from "mongoose";
 import Branch from "../models/Branch.js";
 import Slot from "../models/Slot.js";
 import BranchSecret from "../models/BranchSecret.js";
+import fs from 'fs';
+import path from 'path';
 
 // CREATE a new branch (super admin only)
 export const createBranch = async (req, res) => {
@@ -19,10 +21,13 @@ export const createBranch = async (req, res) => {
       email,
       password,
       mapLink,
-      razorpayKey, 
-      razorpaySecret,// { razorpayKey, razorpaySecret } optional
-      slots, // optional array of slot objects
+      razorpayKey,
+      razorpaySecret,
+      slots,
     } = req.body;
+
+    // Get photo path from multer
+    const displayPhoto = req.file ? `/uploads/${req.file.filename}` : '';
 
     // 1. Create branch
     const branch = new Branch({
@@ -37,21 +42,22 @@ export const createBranch = async (req, res) => {
       email,
       password,
       mapLink,
+      displayPhoto, // <-- save uploaded photo path
     });
 
     await branch.save();
 
-    // 2. Create BranchSecret if provided
+    // 2. Save razorpay secret if provided
     if (razorpayKey && razorpaySecret) {
       const secret = new BranchSecret({
         branchUUID: branch.branchUUID,
-        razorpayKey: razorpayKey,
-        razorpaySecret: razorpaySecret,
+        razorpayKey,
+        razorpaySecret,
       });
       await secret.save();
     }
 
-    // 3. Create Slots if provided
+    // 3. Save slots if provided
     if (Array.isArray(slots) && slots.length > 0) {
       const slotsToCreate = slots.map((slot) => ({
         ...slot,
@@ -74,6 +80,7 @@ export const createBranch = async (req, res) => {
     });
   }
 };
+
 
 // GET all branches with their slots
 export const getBranches = async (req, res) => {
@@ -150,6 +157,26 @@ export const updateBranchInfo = async (req, res) => {
     const { branchUUID } = req.params;
     const updateFields = req.body;
 
+    // If a new photo is uploaded, handle file replacement
+    if (req.file) {
+      // Find current branch to get old photo filename
+      const branch = await Branch.findOne({ branchUUID });
+      if (!branch) {
+        return res.status(404).json({ status: "error", message: "Branch not found" });
+      }
+
+      // Delete old photo if exists
+      if (branch.displayPhoto) {
+        const oldPhotoPath = path.join(process.cwd(), branch.displayPhoto); 
+        fs.unlink(oldPhotoPath, (err) => {
+          if (err) console.warn("Failed to delete old photo:", err);
+        });
+      }
+
+      // Set new photo path in updateFields
+      updateFields.displayPhoto = `/uploads/${req.file.filename}`;
+    }
+
     const updatedBranch = await Branch.findOneAndUpdate(
       { branchUUID },
       updateFields,
@@ -178,10 +205,13 @@ export const updateBranchInfo = async (req, res) => {
   }
 };
 
+
 // Get All Branches (UUID, Name, Contact)
 export const getAllBranchesBasicInfo = async (req, res) => {
+  console.log("basic-info")
   try {
     const branches = await Branch.find({}, "branchUUID name contact");
+    console.log("basic-info2")
     res.status(200).json({
       status: "success",
       message: "Basic branch info fetched",
@@ -196,22 +226,46 @@ export const getAllBranchesBasicInfo = async (req, res) => {
     });
   }
 };
+ 
+export const uploadBranchPhoto = async (req, res) => {
+  try {
+    const branchAdmin = await Branch.findById(req.params.id);
+    if (!branchAdmin) return res.status(404).send('Branch not found');
+
+    branchAdmin.displayPhoto = `/uploads/${req.file.filename}`;
+    await branchAdmin.save();
+
+    res.json({ message: 'Photo uploaded successfully', path: branchAdmin.displayPhoto });
+  } catch (err) {
+    res.status(500).send(err.message);
+  }
+}
 
 // DELETE a branch
 export const deleteBranch = async (req, res) => {
   try {
     const { branchUUID } = req.params;
 
-    // Delete the branch
-    const deletedBranch = await Branch.findOneAndDelete({ branchUUID });
-
-    if (!deletedBranch) {
+    // Find branch first (to get photo path)
+    const branch = await Branch.findOne({ branchUUID });
+    if (!branch) {
       return res.status(404).json({
         status: "error",
         message: "Branch not found",
         data: null,
       });
     }
+
+    // Delete photo from disk if exists
+    if (branch.displayPhoto) {
+      const photoPath = path.join(process.cwd(), branch.displayPhoto);
+      fs.unlink(photoPath, (err) => {
+        if (err) console.warn("Failed to delete branch photo:", err);
+      });
+    }
+
+    // Delete the branch
+    await Branch.deleteOne({ branchUUID });
 
     // Delete related slots and secrets
     await Slot.deleteMany({ branchUUID });
@@ -220,7 +274,7 @@ export const deleteBranch = async (req, res) => {
     res.status(200).json({
       status: "success",
       message: "Branch and related data deleted successfully",
-      data: deletedBranch,
+      data: branch,
     });
   } catch (err) {
     console.error("Error in deleteBranch:", err);
@@ -231,4 +285,5 @@ export const deleteBranch = async (req, res) => {
     });
   }
 };
+
 

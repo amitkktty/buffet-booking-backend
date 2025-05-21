@@ -1,5 +1,5 @@
 import Slot from "../models/Slot.js";
-import Branch from "../models/Branch.js"; 
+import Branch from "../models/Branch.js";
 
 // Create a new slot for a branch
 export const createSlot = async (req, res) => {
@@ -13,6 +13,7 @@ export const createSlot = async (req, res) => {
     }
 
     const slotsToInsert = [];
+    const skipped = [];
 
     for (const slot of slots) {
       const {
@@ -22,12 +23,13 @@ export const createSlot = async (req, res) => {
         availableTables,
       } = slot;
 
-      // Validation
       if (!slotTime || totalTables == null || availableTables == null) {
+        skipped.push({ ...slot, reason: "Missing required fields" });
         continue;
       }
 
-      if (availableTables > totalTables) {
+      if (Number(availableTables) > Number(totalTables)) {
+        skipped.push({ ...slot, reason: "availableTables > totalTables" });
         continue;
       }
 
@@ -35,31 +37,44 @@ export const createSlot = async (req, res) => {
         branchUUID,
         slotTime,
         durationMinutes,
-        totalTables,
-        availableTables,
+        totalTables: Number(totalTables),
+        availableTables: Number(availableTables),
       });
     }
 
     if (slotsToInsert.length === 0) {
-      return res.status(400).json({ message: "No valid slots to insert" });
+      return res
+        .status(400)
+        .json({ message: "No valid slots to insert", skipped });
     }
 
-    const inserted = await Slot.insertMany(slotsToInsert, { ordered: false });
+    let inserted = [];
+    let duplicates = [];
 
-    return res.status(201).json({
-      message: `Inserted ${inserted.length} slot(s) successfully`,
+    try {
+      inserted = await Slot.insertMany(slotsToInsert, { ordered: false });
+    } catch (error) {
+      if (error.code === 11000 || error.writeErrors) {
+        inserted = error.result?.insertedDocs || [];
+        duplicates =
+          error.writeErrors?.map((e) => ({
+            slotTime: e.err.op.slotTime,
+            branchUUID: e.err.op.branchUUID,
+            reason: "Duplicate slotTime for this branch",
+          })) || [];
+      } else {
+        throw error;
+      }
+    }
+
+    return res.status(207).json({
+      message: `Inserted ${inserted.length} slot(s), some skipped`,
       slots: inserted,
+      skipped,
+      duplicates,
     });
   } catch (error) {
-    if (error.code === 11000 || error.writeErrors) {
-      const insertedCount = error.result?.nInserted || 0;
-      const duplicates = error.writeErrors?.map(e => e.err.op.slotTime);
-      return res.status(207).json({
-        message: `Slots inserted (${insertedCount}),  Duplicates skipped`,
-        duplicates,
-      });
-    }
-
+    console.error("Slot creation error:", error);
     res.status(500).json({ message: "Error creating slots", error });
   }
 };
@@ -96,8 +111,8 @@ export const getSlotById = async (req, res) => {
 
     res.json({
       status: "success",
-      "data": slot}
-    );
+      data: slot,
+    });
   } catch (error) {
     res.status(500).json({ message: "Error fetching slot", error });
   }
@@ -108,22 +123,23 @@ export const updateSlot = async (req, res) => {
   try {
     const { slotUUID } = req.params;
     const updateData = { ...req.body };
-    delete updateData.slotUUID;  // protect primary key
-  
+    delete updateData.slotUUID; // protect primary key
 
-    const updatedSlot = await Slot.findOneAndUpdate(
-      { slotUUID },
-      updateData,
-      { new: true, runValidators: true }
-    );
+    const updatedSlot = await Slot.findOneAndUpdate({ slotUUID }, updateData, {
+      new: true,
+      runValidators: true,
+    });
 
-    if (!updatedSlot) return res.status(404).json({ message: "Slot not found" });
+    if (!updatedSlot)
+      return res.status(404).json({ message: "Slot not found" });
 
     res.json(updatedSlot);
   } catch (error) {
     // Duplicate slotTime error
     if (error.code === 11000) {
-      return res.status(409).json({ message: "Slot time conflict for this branch" });
+      return res
+        .status(409)
+        .json({ message: "Slot time conflict for this branch" });
     }
     res.status(500).json({ message: "Error updating slot", error });
   }
