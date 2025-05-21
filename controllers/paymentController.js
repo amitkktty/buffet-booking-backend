@@ -6,6 +6,7 @@ import BranchSecret from "../models/BranchSecret.js"; // New schema
 // Step A: Create Razorpay Order (Per-Branch)
 export const createOrder = async (req, res) => {
   try {
+    console.log("payment hit")
     const { amount, branchUUID } = req.body;
 
     if (!amount || amount <= 0 || !branchUUID) {

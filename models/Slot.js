@@ -13,17 +13,18 @@ const slotSchema = new mongoose.Schema(
       type: String,
       required: true,
       index: true,
-      // Optional: make it a reference if you want to populate
-      // ref: "Branch"
     },
-    slotTime: {
-      type: String,
+    startTime: {
+      type: Date,
       required: true,
-      index: true,
+    },
+    endTime: {
+      type: Date,
+      required: true,
     },
     durationMinutes: {
       type: Number,
-      default: 90,
+      default: null, // optional only
     },
     totalTables: {
       type: Number,
@@ -38,9 +39,10 @@ const slotSchema = new mongoose.Schema(
       default: true,
     },
   },
-  { timestamps: true } // Adds createdAt and updatedAt
+  { timestamps: true }
 );
-// Prevent duplicate slots for the same branch/time
-slotSchema.index({ branchUUID: 1, slotTime: 1 }, { unique: true });
+
+// Prevent overlapping slots for the same branch (optional)
+slotSchema.index({ branchUUID: 1, startTime: 1, endTime: 1 }, { unique: true });
 
 export default mongoose.model("Slot", slotSchema);
