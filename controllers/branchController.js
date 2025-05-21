@@ -2,13 +2,14 @@ import mongoose from "mongoose";
 import Branch from "../models/Branch.js";
 import Slot from "../models/Slot.js";
 import BranchSecret from "../models/BranchSecret.js";
-import fs from 'fs';
-import path from 'path';
+import fs from "fs";
+import path from "path";
 
 // CREATE a new branch (super admin only)
 export const createBranch = async (req, res) => {
-  console.log("create branch");
   try {
+    console.log("create branch");
+
     const {
       name,
       authorizedPerson,
@@ -23,11 +24,18 @@ export const createBranch = async (req, res) => {
       mapLink,
       razorpayKey,
       razorpaySecret,
-      slots,
+      slots = [],
     } = req.body;
 
-    // Get photo path from multer
-    const displayPhoto = req.file ? `/uploads/${req.file.filename}` : '';
+    const existingBranch = await Branch.findOne({ email });
+    if (existingBranch) {
+      return res.status(400).json({
+        status: "error",
+        message: "Branch with this email already exists",
+      });
+    }
+
+    const displayPhoto = req.file ? `/uploads/${req.file.filename}` : "";
 
     // 1. Create branch
     const branch = new Branch({
@@ -42,34 +50,89 @@ export const createBranch = async (req, res) => {
       email,
       password,
       mapLink,
-      displayPhoto, // <-- save uploaded photo path
+      displayPhoto,
     });
 
     await branch.save();
 
     // 2. Save razorpay secret if provided
+    let secretDoc = null;
     if (razorpayKey && razorpaySecret) {
       const secret = new BranchSecret({
         branchUUID: branch.branchUUID,
         razorpayKey,
         razorpaySecret,
       });
-      await secret.save();
+      secretDoc = await secret.save();
     }
 
     // 3. Save slots if provided
-    if (Array.isArray(slots) && slots.length > 0) {
-      const slotsToCreate = slots.map((slot) => ({
-        ...slot,
-        branchUUID: branch.branchUUID,
-      }));
-      await Slot.insertMany(slotsToCreate);
+    let insertedSlots = [];
+   if (Array.isArray(slots) && slots.length > 0) {
+  const slotsToCreate = [];
+  const seen = new Set();
+
+  slots.forEach((slot) => {
+    const { startTime, endTime, totalTables, availableTables, isActive = true } = slot;
+
+    if (!startTime || !endTime || totalTables == null || availableTables == null) {
+      console.warn("Skipping slot missing required fields:", slot);
+      return;
     }
 
+    if (isNaN(new Date(startTime).getTime()) || isNaN(new Date(endTime).getTime())) {
+      console.warn("Skipping slot invalid date format:", slot);
+      return;
+    }
+
+    const key = `${new Date(startTime).toISOString()}-${new Date(endTime).toISOString()}`;
+    if (seen.has(key)) {
+      console.warn("Skipping duplicate slot:", key);
+      return;
+    }
+
+    seen.add(key);
+
+    slotsToCreate.push({
+      branchUUID: branch.branchUUID,
+      startTime: new Date(startTime),
+      endTime: new Date(endTime),
+      totalTables: Number(totalTables),
+      availableTables: Number(availableTables),
+      isActive,
+    });
+  });
+
+  console.log("Prepared slots to insert:", slotsToCreate);
+
+  if (slotsToCreate.length > 0) {
+    try {
+      const inserted = await Slot.insertMany(slotsToCreate);
+      console.log("Inserted slots:", inserted);
+      insertedSlots = inserted;
+    } catch (err) {
+      console.error("Error inserting slots:", err);
+      return res.status(500).json({
+        status: "error",
+        message: "Failed to insert slots",
+        data: err.message,
+      });
+    }
+  } else {
+    console.log("No valid slots to insert.");
+  }
+}
+
+
+    // Prepare response with branch, secret and slots
     res.status(201).json({
       status: "success",
       message: "Branch created",
-      data: branch,
+      data: {
+        branch,
+        secret: secretDoc,
+        slots: insertedSlots,
+      },
     });
   } catch (err) {
     console.error("Error in createBranch:", err);
@@ -80,7 +143,6 @@ export const createBranch = async (req, res) => {
     });
   }
 };
-
 
 // GET all branches with their slots
 export const getBranches = async (req, res) => {
@@ -120,7 +182,7 @@ export const getBranchByUUID = async (req, res) => {
     const { branchUUID } = req.params;
 
     // Fetch the branch without password
-    const branch = await Branch.findOne({ branchUUID }).select('-password');
+    const branch = await Branch.findOne({ branchUUID }).select("-password");
 
     if (!branch) {
       return res.status(404).json({
@@ -131,7 +193,9 @@ export const getBranchByUUID = async (req, res) => {
     }
 
     // Fetch all active slots for this branch
-    const slots = await Slot.find({ branchUUID, isActive: true }).sort({ slotTime: 1 });
+    const slots = await Slot.find({ branchUUID, isActive: true }).sort({
+      startTime: 1,
+    });
 
     res.status(200).json({
       status: "success",
@@ -162,12 +226,14 @@ export const updateBranchInfo = async (req, res) => {
       // Find current branch to get old photo filename
       const branch = await Branch.findOne({ branchUUID });
       if (!branch) {
-        return res.status(404).json({ status: "error", message: "Branch not found" });
+        return res
+          .status(404)
+          .json({ status: "error", message: "Branch not found" });
       }
 
       // Delete old photo if exists
       if (branch.displayPhoto) {
-        const oldPhotoPath = path.join(process.cwd(), branch.displayPhoto); 
+        const oldPhotoPath = path.join(process.cwd(), branch.displayPhoto);
         fs.unlink(oldPhotoPath, (err) => {
           if (err) console.warn("Failed to delete old photo:", err);
         });
@@ -205,13 +271,12 @@ export const updateBranchInfo = async (req, res) => {
   }
 };
 
-
 // Get All Branches (UUID, Name, Contact)
 export const getAllBranchesBasicInfo = async (req, res) => {
-  console.log("basic-info")
+  console.log("basic-info");
   try {
     const branches = await Branch.find({}, "branchUUID name contact");
-    console.log("basic-info2")
+    console.log("basic-info2");
     res.status(200).json({
       status: "success",
       message: "Basic branch info fetched",
@@ -226,20 +291,23 @@ export const getAllBranchesBasicInfo = async (req, res) => {
     });
   }
 };
- 
+
 export const uploadBranchPhoto = async (req, res) => {
   try {
     const branchAdmin = await Branch.findById(req.params.id);
-    if (!branchAdmin) return res.status(404).send('Branch not found');
+    if (!branchAdmin) return res.status(404).send("Branch not found");
 
     branchAdmin.displayPhoto = `/uploads/${req.file.filename}`;
     await branchAdmin.save();
 
-    res.json({ message: 'Photo uploaded successfully', path: branchAdmin.displayPhoto });
+    res.json({
+      message: "Photo uploaded successfully",
+      path: branchAdmin.displayPhoto,
+    });
   } catch (err) {
     res.status(500).send(err.message);
   }
-}
+};
 
 // DELETE a branch
 export const deleteBranch = async (req, res) => {
@@ -285,5 +353,3 @@ export const deleteBranch = async (req, res) => {
     });
   }
 };
-
-
