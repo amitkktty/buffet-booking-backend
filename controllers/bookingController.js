@@ -6,6 +6,7 @@ import {
   sendVerificationCode,
   verifyCode,
 } from "../services/verficationService.js";
+import paymentHistory from "../models/paymentHistory.js";
 
 // partial booking
 export const partialBooking = async (req, res) => {
@@ -95,6 +96,7 @@ export const createBooking = async (req, res) => {
     name,
     phone,
     email,
+    location,
     bookingPurpose,
     bookingDate,
     timeSlot,
@@ -102,7 +104,6 @@ export const createBooking = async (req, res) => {
     child,
     otp,
     isOnline,
-    payment,
     userId,
     branchUUID,
   } = req.body;
@@ -118,10 +119,10 @@ export const createBooking = async (req, res) => {
       timeSlot,
       adult,
       child,
+      location,
       userId,
       otp,
       isOnline,
-      payment,
       branchUUID,
     });
 
@@ -388,73 +389,117 @@ export const bookingConfirmation = async (req, res) => {
   }
 };
 
-// for offline payement (We have multiple payment)
-export const addOfflinePayment = async (req, res) => {
+// Payments
+export const getAllPayment = async(req, res)=> {
+  const {
+    page = 1,
+    limit = 10,
+    startDate,
+    endDate,
+    year,
+    userId,
+    bookingId,
+    branchUUID,
+  } = req.query;
+
+}
+
+export const createPayment = async(req, res)=>
+{
+  const {bookingId} = req.params;
+  const { userId, branchUUID, amount, paidAmount} = req.body;
   try {
-    const { bookingId, userId, branchUUID, paidAmount, txnId } = req.body;
-
-    if (!bookingId || !userId || !branchUUID || !paidAmount) {
-      return res.status(400).json({ message: "Missing required fields" });
+    if (!userId || !branchUUID || !amount || !paidAmount)
+    {
+      return res.status(404).json({message: "All fields are required"});
     }
-    const booking = await Booking.findOne({ id: bookingId });
+    const paymentDetails = new paymentHistory ({
+      userId, 
+      branchUUID, 
+      amount, 
+      paidAmount,
+      bookingId,
+    });
+    await paymentDetails.save()
+    res.status(201).json({message: "Payment successfull",data: paymentDetails});
+    
+  } catch (error) {
+    res.status(500).json({message: "Payment failed", error: error.message});
+    
+  }
 
-    if (!booking) {
-      return res.status(404).json({ message: "Booking not found" });
+}
+
+// for offline payement (We have multiple payment)
+export const addDuePaymentByBookingId = async (req, res) => {
+  try {
+    const { bookingId } = req.params;
+    const { paidAmount, txnId = null, isOnline = false } = req.body;
+
+    if (!bookingId || !paidAmount) {
+      return res.status(400).json({
+        success: false,
+        message: "Booking ID and paidAmount are required",
+      });
     }
 
-    const payment = await PaymentHistory.create({
+    // Get the most recent payment by bookingId
+    const latestPayment = await PaymentHistory.findOne({ bookingId }).sort({
+      paymentDate: -1,
+    });
+
+    if (!latestPayment) {
+      return res.status(404).json({
+        success: false,
+        message: "No previous payment found for this booking ID",
+      });
+    }
+
+    console.log("latestPayment", latestPayment);
+
+    const {
+      userId,
+      branchUUID,
+      amount: totalAmount,
+      dueAmount: lastDueAmount,
+    } = latestPayment;
+
+    const newDueAmount = Math.max(
+      (lastDueAmount ?? totalAmount) - Number(paidAmount),
+      0
+    );
+    const status = newDueAmount === 0 ? "success" : "failed";
+    if (newDueAmount <= 0) {
+     return res.status(404).json({
+        success: true,
+        message: "Due Amount Not Available in this booking",
+        payment: latestPayment,
+      });
+    }
+    const newPayment = new PaymentHistory({
       bookingId,
       userId,
       branchUUID,
-      paidAmount,
+      amount: totalAmount,
+      paidAmount: totalAmount - newDueAmount,
       txnId,
+      isOnline,
+      status,
     });
 
-    const newPaid =
-      (Number(booking.PaymentHistory.paidAmount) || 0) + Number(paidAmount);
-    const newDue = Math.max((booking.PaymentHistory.amount || 0) - newPaid, 0);
-
-    booking.PaymentHistory.paidAmount = newPaid;
-    booking.PaymentHistory.dueAmount = newDue;
-
-    if (newDue === 0) {
-      booking.PaymentHistory.status = "success";
-    }
-
-    await booking.save();
+    await newPayment.save();
 
     res.status(201).json({
-      message: "Offline payment recorded successfully",
-      payment,
-      updatedBookingPayment: booking.PaymentHistory,
+      success: true,
+      message: "Due payment added based on last record",
+      payment: newPayment,
     });
-  } catch (error) {
-    res.status(500).json({ message: "Server error", error: error.message });
-  }
-};
-
-// Multiple Payment History
-export const getOfflinePaymentsByUser = async (req, res) => {
-  try {
-    const { userId } = req.params;
-
-    if (!userId) {
-      return res.status(400).json({ message: "User ID is required" });
-    }
-
-    const payments = await PaymentHistory.find({ userId });
-
-    if (!payments || payments.length === 0) {
-      return res
-        .status(404)
-        .json({ message: "No payments found for this user" });
-    }
-
-    res.status(200).json({
-      message: "Offline payments fetched successfully",
-      payments,
+  } catch (err) {
+    console.error("Error adding due payment:", err);
+    res.status(500).json({
+      success: false,
+      message: "Server error while adding due payment",
+      error: err.message,
     });
-  } catch (error) {
-    res.status(500).json({ message: "Server error", error: error.message });
   }
 };

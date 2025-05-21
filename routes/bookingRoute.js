@@ -1,16 +1,16 @@
 import express from "express";
-import { 
-    partialBooking,
-    sendOrVerifyOtp,
+import {
+    addDuePaymentByBookingId,
+    bookingConfirmation,
     createBooking,
+    deleteBooking,
     getAllBooking,
     getBookingById,
     getBookingsByBranch,
-    deleteBooking,
-    bookingConfirmation,
+    partialBooking,
+    sendOrVerifyOtp,
     updateBooking,
-    addOfflinePayment,
-    getOfflinePaymentsByUser
+    createPayment
 } from "../controllers/bookingController.js";
 import { authenticate } from "../middleware/authenticate.js";
 const router = express.Router();
@@ -24,8 +24,8 @@ router.get('/:id', authenticate, getBookingsByBranch);
 router.delete('/:id',authenticate, deleteBooking);
 router.put('/update/:id', authenticate, updateBooking);
 router.post('/confirm/:id', authenticate, bookingConfirmation);
-router.post('/payment-history', authenticate, addOfflinePayment);
-router.get('/payments/:userId', authenticate, getOfflinePaymentsByUser);
+router.post('/payment/create/:bookingId', createPayment);
+router.post('/payments/:bookingId', authenticate, addDuePaymentByBookingId);
 
 
 export default router;

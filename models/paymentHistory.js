@@ -19,7 +19,7 @@ const paymentHistorySchema = new mongoose.Schema ({
     required: true, 
   },
   amount:{
-    type:Number,
+    type: Number,
     required:true
   },
   paidAmount: {
@@ -42,24 +42,29 @@ const paymentHistorySchema = new mongoose.Schema ({
   type: String,
   default: null
   },
+  status: {
+    type: String,
+    enum: ["success", "failed"],
+    default: "failed",
+  },
 });
 
 paymentHistorySchema.pre("save", function (next) {
-  const total = this.payment.amount || 0;
-  const paid = this.payment.paidAmount || 0;
+  const total = this.amount || 0;
+  const paid = this.paidAmount || 0;
 
   if (!this.isOnline) {
     // For offline payments
-    this.payment.status = "success";
-    this.payment.dueAmount = total - paid;
+    this.status = "success";
+    this.dueAmount = total - paid;
   } else {
     // For online payments
-    if (this.payment.status === "success") {
-      this.payment.paidAmount = total;
-      this.payment.dueAmount = 0;
+    if (this.status === "success") {
+      this.paidAmount = total;
+      this.dueAmount = 0;
     } else {
-      this.payment.paidAmount = 0;
-      this.payment.dueAmount = total;
+      this.paidAmount = 0;
+      this.dueAmount = total;
     }
   }
   next();
