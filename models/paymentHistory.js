@@ -18,18 +18,22 @@ const paymentHistorySchema = new mongoose.Schema ({
     type: String,
     required: true, 
   },
+  amount:{
+    type:Number,
+    required:true
+  },
   paidAmount: {
     type: Number,
     required: true,
   },
-  paymentMode: {
-    type: String,
-    enum: ["cash", "upi", "card"],
-    default: "cash",
+  dueAmount: {
+    type: Number,
+    default: null
   },
-  receivedBy: {
-    type: String, 
-  },
+  isOnline: {
+  type: Boolean,
+  default: false
+},
   paymentDate: {
     type: Date,
     default: Date.now,
@@ -40,5 +44,25 @@ const paymentHistorySchema = new mongoose.Schema ({
   },
 });
 
+paymentHistorySchema.pre("save", function (next) {
+  const total = this.payment.amount || 0;
+  const paid = this.payment.paidAmount || 0;
+
+  if (!this.isOnline) {
+    // For offline payments
+    this.payment.status = "success";
+    this.payment.dueAmount = total - paid;
+  } else {
+    // For online payments
+    if (this.payment.status === "success") {
+      this.payment.paidAmount = total;
+      this.payment.dueAmount = 0;
+    } else {
+      this.payment.paidAmount = 0;
+      this.payment.dueAmount = total;
+    }
+  }
+  next();
+});
 
 export default mongoose.model("PaymentHistory", paymentHistorySchema);

@@ -33,7 +33,7 @@ export const registerUser = async (req, res) => {
 
 
 // login user
-export const loginUser = async (req, res) => {
+export const loginUser = async (req, res) => { 
   const { phone, password } = req.body;
 
   try {
