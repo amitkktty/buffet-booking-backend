@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
-import paymentHistory from "./paymentHistory";
+import paymentHistory from "../models/paymentHistory.js";
 
 const bookingSchema = new mongoose.Schema({
   id: {
