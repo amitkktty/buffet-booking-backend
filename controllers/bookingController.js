@@ -164,8 +164,8 @@ export const getAllBooking = async (req, res) => {
     filter.isInfoCompleted = true;
   }
   if (startDate && endDate) {
-    const start = new Date(startDate);
-    const end = new Date(endDate);
+    const start = new Date(`${startDate} 00:00:00`);
+    const end = new Date(`${endDate} 23:59:59`);
     if (isLead) {
       filter.bookDate = { $gte: start, $lte: end };
     } else {
@@ -174,8 +174,8 @@ export const getAllBooking = async (req, res) => {
     isFilterApplied = true;
   }
   if (year) {
-    const yearStart = new Date(`${year}-01-01`);
-    const yearEnd = new Date(`${year}-12-31`);
+    const yearStart = new Date(`${year}-01-01 00:00:00`);
+    const yearEnd = new Date(`${year}-12-31 23:59:59`);
     if (isLead) {
       filter.bookDate = { $gte: yearStart, $lte: yearEnd };
     } else {
@@ -396,15 +396,12 @@ export const addOfflinePayment = async (req, res) => {
     if (!bookingId || !userId || !branchUUID || !paidAmount) {
       return res.status(400).json({ message: "Missing required fields" });
     }
-
-    // Step 1: Find booking
     const booking = await Booking.findOne({ id: bookingId });
 
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
 
-    // Step 2: Create payment history record
     const payment = await PaymentHistory.create({
       bookingId,
       userId,
@@ -413,17 +410,15 @@ export const addOfflinePayment = async (req, res) => {
       txnId,
     });
 
-    // Step 3: Update booking payment details
     const newPaid =
-      (Number(booking.payment.paidAmount) || 0) + Number(paidAmount);
-    const newDue = Math.max((booking.payment.amount || 0) - newPaid, 0);
+      (Number(booking.PaymentHistory.paidAmount) || 0) + Number(paidAmount);
+    const newDue = Math.max((booking.PaymentHistory.amount || 0) - newPaid, 0);
 
-    booking.payment.paidAmount = newPaid;
-    booking.payment.dueAmount = newDue;
+    booking.PaymentHistory.paidAmount = newPaid;
+    booking.PaymentHistory.dueAmount = newDue;
 
-    // If fully paid, update status
     if (newDue === 0) {
-      booking.payment.status = "success";
+      booking.PaymentHistory.status = "success";
     }
 
     await booking.save();
@@ -431,7 +426,7 @@ export const addOfflinePayment = async (req, res) => {
     res.status(201).json({
       message: "Offline payment recorded successfully",
       payment,
-      updatedBookingPayment: booking.payment,
+      updatedBookingPayment: booking.PaymentHistory,
     });
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });
