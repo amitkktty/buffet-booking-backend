@@ -220,8 +220,9 @@ export const getAllBooking = async (req, res) => {
     filter.branchId = branchUUID;
   }
   try {
+    const sortKey = isLead ? "bookDate" : "bookingDate";
     const bookings = await Booking.find(filter)
-      .sort({ bookingDate: -1 })
+      .sort({ [sortKey]: -1 })
       .skip((pageNum - 1) * limitNum)
       .limit(limitNum)
       .exec();
