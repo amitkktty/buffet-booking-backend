@@ -1,131 +1,85 @@
 import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
+import paymentHistory from "../models/paymentHistory.js";
 
-const bookingSchema = new mongoose.Schema ({
+const bookingSchema = new mongoose.Schema({
   id: {
     type: String,
     default: () => `SB-${uuidv4()}`,
   },
-  socketId: { 
-    type: String
+  socketId: {
+    type: String,
+    default: "",
   },
   branchUUID: {
-    type: String
+    type: String,
+    default: "",
   },
   transferBrachId: {
-    type: String
+    type: String,
+    default: "",
   },
   name: {
     type: String,
     required: true,
+    default: "",
   },
   phone: {
     type: String,
     required: true,
+    default: "",
   },
   email: {
-    type: String 
+    type: String,
+    default: "",
   },
   userId: {
     type: String,
-    required: true
+    required: true,
+    default: "",
   },
-  location:{
-    type: String 
+  location: {
+    type: String,
+    default: "",
   },
-  bookingPurpose:{ 
-    type: String 
+  bookingPurpose: {
+    type: String,
+    default: "",
   },
-  adult: { 
-    type: Number
+  adult: {
+    type: Number,
+    default: 0,
   },
-  child:{ 
-    type: Number 
+  child: {
+    type: Number,
+    default: 0,
   },
-  bookingDate: { 
-    type: Date
+  bookingDate: {
+    type: Date,
+    default: "",
   },
-  timeSlot: { 
-    type: String
+  timeSlot: {
+    type: String,
+    default: "",
   },
   bookDate: {
     type: Date,
     default: Date.now,
   },
-  // otp: {
-  //   type: String
-  // },
-  // otpVerified: {
-  //   type: Boolean,
-  //   default: false,
-  // },
- 
   isOnline: {
     type: Boolean,
-    required: true,
     default: false,
   },
-  payment: {
-    amount: {
-      type: Number,
-      default: 0,
-    },
-    status: {
-      type: String,
-      enum: ["pending", "success", "failed"],
-      default: "pending",
-    },
-    txnId: {
-      type: String,
-      default: null,
-    },
-    razorpay_order_id: {
-      type: String,
-    },
-    razorpay_payment_id: {
-      type: String,
-    },
-    paidAmount: {
-      type: Number,
-      required: function () {
-        return !this.isOnline;
-      },
-      default: 0,
-    },
-    dueAmount: {
-      type: Number,
-      default: 0,
-    },
-  },
   bookingStatus: {
-   type: String,
+    type: String,
     enum: ["confirmed", "pending", "rejected", "transfer requested"],
-      default: "pending",
+    default: "pending",
   },
+  payments:[],
   isInfoCompleted: {
     type: Boolean,
     default: false,
   },
-});
-bookingSchema.pre("save", function (next) {
-  const total = this.payment.amount || 0;
-  const paid = this.payment.paidAmount || 0;
-
-  if (!this.isOnline) {
-    // For offline payments
-    this.payment.status = "success";
-    this.payment.dueAmount = total - paid;
-  } else {
-    // For online payments
-    if (this.payment.status === "success") {
-      this.payment.paidAmount = total;
-      this.payment.dueAmount = 0;
-    } else {
-      this.payment.paidAmount = 0;
-      this.payment.dueAmount = total;
-    }
-  }
-  next();
 });
 
 bookingSchema.pre("save", function (next) {
@@ -136,10 +90,9 @@ bookingSchema.pre("save", function (next) {
     this.bookingPurpose,
     this.bookingDate,
     this.adult,
-    this.otpVerified,
     this.timeSlot,
-    this.payment.amount,
     this.branchUUID,
+    this.userId,
   ];
 
   const allFilled = requiredFields.every((field) => {

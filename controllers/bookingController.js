@@ -1,8 +1,11 @@
-import Booking from "../models/userBooking.js";
 import { v4 as uuidv4 } from "uuid";
-import UserModel from "../models/userRegister.js";
 import PaymentHistory from "../models/paymentHistory.js";
-import { verifyCode, sendVerificationCode } from "../services/verficationService.js";
+import Booking from "../models/userBooking.js";
+import UserModel from "../models/userRegister.js";
+import {
+  sendVerificationCode,
+  verifyCode,
+} from "../services/verficationService.js";
 
 // partial booking
 export const partialBooking = async (req, res) => {
@@ -20,7 +23,7 @@ export const partialBooking = async (req, res) => {
         userId: user.id,
       });
 
-      await booking.save();     
+      await booking.save();
 
       return res.status(200).json({
         message: "User already exists. Partial booking created.",
@@ -86,7 +89,6 @@ export const sendOrVerifyOtp = async (req, res) => {
   }
 };
 
-
 // create booking
 export const createBooking = async (req, res) => {
   const {
@@ -94,7 +96,7 @@ export const createBooking = async (req, res) => {
     phone,
     email,
     bookingPurpose,
-    bookingDate,  
+    bookingDate,
     timeSlot,
     adult,
     child,
@@ -134,7 +136,7 @@ export const createBooking = async (req, res) => {
   }
 };
 
-// get all booking (user id left)
+// get all booking
 export const getAllBooking = async (req, res) => {
   const {
     page = 1,
@@ -148,22 +150,37 @@ export const getAllBooking = async (req, res) => {
     bookingStatus,
     branchUUID,
     bookingMode,
+    isLead,
   } = req.query;
 
   const pageNum = parseInt(page);
   const limitNum = parseInt(limit);
   const filter = {};
   let isFilterApplied = false;
+
+  if (isLead) {
+    filter.isInfoCompleted = false;
+  } else {
+    filter.isInfoCompleted = true;
+  }
   if (startDate && endDate) {
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    filter.bookingDate = { $gte: start, $lte: end };
+    const start = new Date(`${startDate} 00:00:00`);
+    const end = new Date(`${endDate} 23:59:59`);
+    if (isLead) {
+      filter.bookDate = { $gte: start, $lte: end };
+    } else {
+      filter.bookingDate = { $gte: start, $lte: end };
+    }
     isFilterApplied = true;
   }
   if (year) {
-    const yearStart = new Date(`${year}-01-01`);
-    const yearEnd = new Date(`${year}-12-31`);
-    filter.bookingDate = { $gte: yearStart, $lte: yearEnd };
+    const yearStart = new Date(`${year}-01-01 00:00:00`);
+    const yearEnd = new Date(`${year}-12-31 23:59:59`);
+    if (isLead) {
+      filter.bookDate = { $gte: yearStart, $lte: yearEnd };
+    } else {
+      filter.bookingDate = { $gte: yearStart, $lte: yearEnd };
+    }
     isFilterApplied = true;
   }
   if (search) {
@@ -174,7 +191,7 @@ export const getAllBooking = async (req, res) => {
     ];
     isFilterApplied = true;
   }
-  if (source) {
+  if (source && !isLead) {
     if (source === "online") {
       filter.isOnline = true;
       isFilterApplied = true;
@@ -184,12 +201,11 @@ export const getAllBooking = async (req, res) => {
       isFilterApplied = true;
     }
   }
-  if (bookingStatus) {
+  if (bookingStatus && !isLead) {
     filter.bookingStatus = bookingStatus;
     isFilterApplied = true;
   }
-  if (bookingMode) {
-    
+  if (bookingMode && !isLead) {
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
 
@@ -197,7 +213,6 @@ export const getAllBooking = async (req, res) => {
     todayEnd.setHours(23, 59, 59, 999);
 
     if (bookingMode === "today") {
-      
       filter.bookingDate = { $gte: todayStart, $lte: todayEnd };
     } else if (bookingMode === "upcoming") {
       const tomorrow = new Date(todayStart);
@@ -206,25 +221,40 @@ export const getAllBooking = async (req, res) => {
     }
   }
 
-  if (userId) {
+  if (userId && !isLead) {
     filter.userId = userId;
   }
   if (branchUUID) {
     filter.branchId = branchUUID;
   }
   try {
+    const sortKey = isLead ? "bookDate" : "bookingDate";
     const bookings = await Booking.find(filter)
-      .sort({ bookingDate: -1 })
+      .sort({ [sortKey]: -1 })
       .skip((pageNum - 1) * limitNum)
       .limit(limitNum)
       .exec();
+    console.log("Booking fetched", bookings);
+    const bookingPaymentData = await Promise.all(
+      bookings.map(async (booking) => {
+        const paymentHistories = await PaymentHistory.find({
+          bookingId: booking.id,
+        });
+        return {
+          ...booking.toObject(),
+          paymentHistories,
+        };
+      })
+    );
+    console.log("payment history", bookingPaymentData);
     const totalBookings = await Booking.countDocuments(filter);
+    const dateField = isLead ? "$bookDate" : "$bookingDate";
     const minMax = await Booking.aggregate([
       {
         $group: {
           _id: null,
-          minDate: { $min: "$bookingDate" },
-          maxDate: { $max: "$bookingDate" },
+          minDate: { $min: dateField },
+          maxDate: { $max: dateField },
         },
       },
     ]);
@@ -236,7 +266,7 @@ export const getAllBooking = async (req, res) => {
     }
     res.status(200).json({
       message: "All Bookings fetched successfully",
-      data: bookings,
+      data: bookingPaymentData,
       totalBookings,
       currentPage: pageNum,
       totalPages: Math.ceil(totalBookings / limitNum),
@@ -259,9 +289,7 @@ export const getBookingById = async (req, res) => {
   try {
     const booking = await Booking.findOne({ id });
     if (!booking) {
-      return res
-        .status(404)
-        .json({ message: "Booking not found" });
+      return res.status(404).json({ message: "Booking not found" });
     }
     res
       .status(200)
@@ -279,9 +307,7 @@ export const deleteBooking = async (req, res) => {
   try {
     const booking = await Booking.findOneAndDelete({ id });
     if (!booking) {
-      return res
-        .status(404)
-        .json({ message: "Booking not found" });
+      return res.status(404).json({ message: "Booking not found" });
     }
     res.status(200).json({ message: "Booking deleted successfully by ID" });
   } catch (error) {
@@ -301,9 +327,7 @@ export const updateBooking = async (req, res) => {
       new: true,
     });
     if (!booking) {
-      return res
-        .status(404)
-        .json({ message: "Booking not found" });
+      return res.status(404).json({ message: "Booking not found" });
     }
     res
       .status(200)
@@ -336,12 +360,10 @@ export const getBookingsByBranch = async (req, res) => {
 export const bookingConfirmation = async (req, res) => {
   try {
     const { id } = req.params;
-    const { bookingStatus = "", transferBrachId ="" } = req.body || {};
+    const { bookingStatus = "", transferBrachId = "" } = req.body || {};
     const booking = await Booking.findOne({ id });
     if (!booking) {
-      return res
-        .status(404)
-        .json({ message: "Booking not found" });
+      return res.status(404).json({ message: "Booking not found" });
     }
     if (bookingStatus) {
       // transferbranchId - who is tranfering the branch
@@ -369,40 +391,34 @@ export const bookingConfirmation = async (req, res) => {
 // for offline payement (We have multiple payment)
 export const addOfflinePayment = async (req, res) => {
   try {
-    const { bookingId, userId, branchUUID, paidAmount, paymentMode, receivedBy, txnId } = req.body;
+    const { bookingId, userId, branchUUID, paidAmount, txnId } = req.body;
 
     if (!bookingId || !userId || !branchUUID || !paidAmount) {
       return res.status(400).json({ message: "Missing required fields" });
     }
-
-    // Step 1: Find booking
     const booking = await Booking.findOne({ id: bookingId });
 
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
 
-    // Step 2: Create payment history record
     const payment = await PaymentHistory.create({
       bookingId,
       userId,
       branchUUID,
       paidAmount,
-      paymentMode,
       txnId,
-      receivedBy,
     });
 
-    // Step 3: Update booking payment details
-    const newPaid = (Number(booking.payment.paidAmount) || 0) + Number(paidAmount);
-    const newDue = Math.max((booking.payment.amount || 0) - newPaid, 0);
+    const newPaid =
+      (Number(booking.PaymentHistory.paidAmount) || 0) + Number(paidAmount);
+    const newDue = Math.max((booking.PaymentHistory.amount || 0) - newPaid, 0);
 
-    booking.payment.paidAmount = newPaid;
-    booking.payment.dueAmount = newDue;
+    booking.PaymentHistory.paidAmount = newPaid;
+    booking.PaymentHistory.dueAmount = newDue;
 
-    // If fully paid, update status
     if (newDue === 0) {
-      booking.payment.status = "success";
+      booking.PaymentHistory.status = "success";
     }
 
     await booking.save();
@@ -410,7 +426,7 @@ export const addOfflinePayment = async (req, res) => {
     res.status(201).json({
       message: "Offline payment recorded successfully",
       payment,
-      updatedBookingPayment: booking.payment,
+      updatedBookingPayment: booking.PaymentHistory,
     });
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });
@@ -429,7 +445,9 @@ export const getOfflinePaymentsByUser = async (req, res) => {
     const payments = await PaymentHistory.find({ userId });
 
     if (!payments || payments.length === 0) {
-      return res.status(404).json({ message: "No payments found for this user" });
+      return res
+        .status(404)
+        .json({ message: "No payments found for this user" });
     }
 
     res.status(200).json({
