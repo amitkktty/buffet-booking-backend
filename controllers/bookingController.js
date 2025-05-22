@@ -138,6 +138,7 @@ export const createBooking = async (req, res) => {
 };
 
 // get all booking
+
 export const getAllBooking = async (req, res) => {
   const {
     page = 1,
@@ -390,20 +391,6 @@ export const bookingConfirmation = async (req, res) => {
 };
 
 // Payments
-export const getAllPayment = async(req, res)=> {
-  const {
-    page = 1,
-    limit = 10,
-    startDate,
-    endDate,
-    year,
-    userId,
-    bookingId,
-    branchUUID,
-  } = req.query;
-
-}
-
 export const createPayment = async(req, res)=>
 {
   const {bookingId} = req.params;
@@ -429,6 +416,98 @@ export const createPayment = async(req, res)=>
   }
 
 }
+
+
+export const getAllPayment = async (req, res) => {
+  const {
+    page = 1,
+    limit = 10,
+    startDate,
+    endDate,
+    year,
+    userId,
+    bookingId,
+    branchUUID,
+  } = req.query;
+
+  const pageNum = parseInt(page);
+  const limitNum = parseInt(limit);
+  const filter = {};
+  let isFilterApplied = false;
+
+  
+  if (startDate && endDate) {
+    const start = new Date(`${startDate} 00:00:00`);
+    const end = new Date(`${endDate} 23:59:59`);
+    filter.paymentDate = { $gte: start, $lte: end };
+    isFilterApplied = true;
+  }
+
+  if (year) {
+    const yearStart = new Date(`${year}-01-01 00:00:00`);
+    const yearEnd = new Date(`${year}-12-31 23:59:59`);
+    filter.paymentDate = { $gte: yearStart, $lte: yearEnd };
+    isFilterApplied = true;
+  }
+
+  if (userId) {
+    filter.userId = userId;
+    isFilterApplied = true;
+  }
+
+  if (bookingId) {
+    filter.bookingId = bookingId;
+    isFilterApplied = true;
+  }
+
+  if (branchUUID) {
+    filter.branchUUID = branchUUID;
+    isFilterApplied = true;
+  }
+
+  try {
+    const payments = await PaymentHistory.find(filter)
+      .sort({ paymentDate: -1 })
+      .skip((pageNum - 1) * limitNum)
+      .limit(limitNum)
+      .exec();
+
+    const totalPayments = await PaymentHistory.countDocuments(filter);
+
+    const minMax = await PaymentHistory.aggregate([
+      {
+        $group: {
+          _id: null,
+          minDate: { $min: "$paymentDate" },
+          maxDate: { $max: "$paymentDate" },
+        },
+      },
+    ]);
+
+    let minYear = null;
+    let maxYear = null;
+    if (minMax.length > 0) {
+      minYear = new Date(minMax[0].minDate).getFullYear();
+      maxYear = new Date(minMax[0].maxDate).getFullYear();
+    }
+
+    res.status(200).json({
+      message: "Payments fetched successfully",
+      data: payments,
+      totalPayments,
+      currentPage: pageNum,
+      totalPages: Math.ceil(totalPayments / limitNum),
+      isFilterApplied,
+      minYear,
+      maxYear,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "Unable to fetch payments",
+      error: error.message,
+    });
+  }
+};
 
 // for offline payement (We have multiple payment)
 export const addDuePaymentByBookingId = async (req, res) => {

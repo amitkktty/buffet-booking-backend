@@ -131,39 +131,77 @@ export const deleteUser = async(req, res) => {
 }
 
 // CRUD - get all user
- export const getAllUser = async (req, res) => {
-  try {
-    const { page = 1, limit = 10, search = "", year, startDate, endDate } = req.query;
-    let filter = {};
-    if (search) {
-      filter.$or = [
-        { name: { $regex: search, $options: "i" } }, 
-        { email: { $regex: search, $options: "i" } }
+export const getAllUser = async (req, res) => {
+  const { page = 1, limit = 10, search = "", year, startDate, endDate } = req.query;
 
-      ];
-    }  
-    if (year) {
-      const start = new Date(`${year}-01-01`);
-      const end = new Date(`${parseInt(year) + 1}-01-01`);
-      filter.createdAt = { $gte: start, $lt: end };
-    }
-    if (startDate && endDate) {
-      filter.createdAt = {
-        $gte: new Date(startDate),
-        $lte: new Date(endDate),
-      };
-    }   
-    const totalUsers = await UserModel.countDocuments(filter);
+  const pageNum = parseInt(page);
+  const limitNum = parseInt(limit);
+
+  let filter = {
+    role: 'user',
+  };
+
+  let isFilterApplied = false;
+
+  // Search by name or email
+  if (search) {
+    filter.$or = [
+      { name: { $regex: search, $options: "i" } },
+      { email: { $regex: search, $options: "i" } },
+    ];
+    isFilterApplied = true;
+  }
+
+  // Filter by year
+  if (year) {
+    const yearStart = new Date(`${year}-01-01 00:00:00`);
+    const yearEnd = new Date(`${year}-12-31 23:59:59`);
+    filter.createdAt = { $gte: yearStart, $lte: yearEnd };
+    isFilterApplied = true;
+  }
+
+  // Filter by custom date range (overrides year if both are provided)
+  if (startDate && endDate) {
+    const start = new Date(`${startDate} 00:00:00`);
+    const end = new Date(`${endDate} 23:59:59`);
+    filter.createdAt = { $gte: start, $lte: end };
+    isFilterApplied = true;
+  }
+
+  try {
     const users = await UserModel.find(filter)
-      .sort({ createdAt: -1 }) 
-      .skip((page - 1) * limit)
-      .limit(parseInt(limit));
+      .sort({ createdAt: -1 })
+      .skip((pageNum - 1) * limitNum)
+      .limit(limitNum);
+
+    const totalUsers = await UserModel.countDocuments(filter);
+
+    const minMax = await UserModel.aggregate([
+      { $match: { role: 'user' } },
+      {
+        $group: {
+          _id: null,
+          minDate: { $min: "$createdAt" },
+          maxDate: { $max: "$createdAt" },
+        },
+      },
+    ]);
+
+    let minYear = null;
+    let maxYear = null;
+    if (minMax.length > 0) {
+      minYear = new Date(minMax[0].minDate).getFullYear();
+      maxYear = new Date(minMax[0].maxDate).getFullYear();
+    }
 
     res.status(200).json({
       totalUsers,
-      currentPage: parseInt(page),
-      totalPages: Math.ceil(totalUsers / limit),
+      currentPage: pageNum,
+      totalPages: Math.ceil(totalUsers / limitNum),
       users,
+      isFilterApplied,
+      minYear,
+      maxYear,
     });
 
   } catch (error) {
@@ -174,6 +212,7 @@ export const deleteUser = async(req, res) => {
     });
   }
 };
+
 
 // CRUD - get all user by id
 export const getAllUserById = async (req, res) => {
