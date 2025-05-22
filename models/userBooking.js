@@ -89,8 +89,8 @@ bookingSchema.pre("save", function (next) {
   const requiredFields = [
     this.name,
     this.phone,
-    this.email,
-    this.bookingPurpose,
+    // this.email,
+    // this.bookingPurpose,
     this.bookingDate,
     this.adult,
     this.timeSlot,
