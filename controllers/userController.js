@@ -21,6 +21,7 @@ export const registerUser = async (req, res) => {
     const newUser = new UserModel({
       name,
       phone,
+    
       password: hashedPassword,
     });
     await newUser.save();

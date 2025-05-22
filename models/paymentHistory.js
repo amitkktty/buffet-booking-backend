@@ -47,7 +47,7 @@ const paymentHistorySchema = new mongoose.Schema ({
     enum: ["success", "failed"],
     default: "failed",
   },
-});
+}, {timestamps: true});
 
 paymentHistorySchema.pre("save", function (next) {
   const total = this.amount || 0;
