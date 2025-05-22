@@ -96,6 +96,7 @@ bookingSchema.pre("save", function (next) {
     this.timeSlot,
     this.branchUUID,
     this.userId,
+    this.payments[0],
   ];
 
   const allFilled = requiredFields.every((field) => {
