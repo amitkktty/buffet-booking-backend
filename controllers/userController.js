@@ -198,7 +198,7 @@ export const getAllUser = async (req, res) => {
       totalUsers,
       currentPage: pageNum,
       totalPages: Math.ceil(totalUsers / limitNum),
-      users,
+      data: users,
       isFilterApplied,
       minYear,
       maxYear,
