@@ -59,8 +59,9 @@ export const verifyPayment = async (req, res) => {
       razorpay_payment_id,
       razorpay_signature,
       bookingData,
-      branchUUID,
     } = req.body;
+
+    const branchUUID=bookingData.branchUUID;
 
     if (!branchUUID) {
       return res
@@ -75,39 +76,44 @@ export const verifyPayment = async (req, res) => {
         .json({ success: false, message: "Branch credentials not found" });
     }
 
+    // Validate Razorpay signature
     const generatedSignature = crypto
       .createHmac("sha256", branchSecret.razorpaySecret)
       .update(`${razorpay_order_id}|${razorpay_payment_id}`)
       .digest("hex");
 
-    if (generatedSignature !== razorpay_signature) {
-      return res
-        .status(400)
-        .json({ success: false, message: "Invalid signature" });
-    }
+    const isValid = generatedSignature === razorpay_signature;
 
-    const updatedBooking = await Booking.findByIdAndUpdate(
-      bookingData._id,
-      {
-        "payment.status": "success",
-        "payment.txnId": razorpay_payment_id,
-        "payment.paidAmount": bookingData.payment.amount,
-        "payment.dueAmount": 0,
-        isOnline: true,
-      },
-      { new: true }
-    );
+    // Save payment record (regardless of success/failure)
+    const paymentRecord = new PaymentHistory({
+      bookingId: bookingData.id, // using UUID
+      userId: bookingData.userId,
+      branchUUID,
+      amount: bookingData.amount,
+      paidAmount: isValid ? bookingData.amount : 0,
+      txnId: razorpay_payment_id || null,
+      status: isValid ? "success" : "failed",
+    });
 
-    if (!updatedBooking) {
+    await paymentRecord.save();
+
+    // Find booking using UUID
+    const booking = await Booking.findOne({ id: bookingData.id }); // use UUID field
+    if (!booking) {
       return res
         .status(404)
         .json({ success: false, message: "Booking not found" });
     }
 
-    res.status(200).json({
+    // Push payment UUID, not Mongo _id
+    booking.payments.push(paymentRecord.id);
+    await booking.save(); // triggers isInfoCompleted pre-save hook
+
+    return res.status(200).json({
       success: true,
-      message: "Payment verified",
-      booking: updatedBooking,
+      message: isValid ? "Payment verified" : "Payment failed but recorded",
+      paymentHistoryId: paymentRecord,
+      booking,
     });
   } catch (err) {
     console.error("Payment verification error:", err);
@@ -118,6 +124,7 @@ export const verifyPayment = async (req, res) => {
     });
   }
 };
+
 
 // Step C: Mark Payment as Failed
 export const markPaymentFailed = async (req, res) => {
