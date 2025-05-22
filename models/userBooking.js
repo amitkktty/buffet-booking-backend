@@ -86,7 +86,7 @@ const bookingSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
-});
+}, {timestamps: true});
 
 bookingSchema.pre("save", function (next) {
   const requiredFields = [

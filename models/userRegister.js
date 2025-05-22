@@ -52,7 +52,7 @@ const userModelSchema = new mongoose.Schema({
     enum: ["user", "admin"],
     default: "user",
   },
-  });
+  } ,{timestamps:true});
 
 const UserModel = mongoose.model("UserModel", userModelSchema);
 export default UserModel;
