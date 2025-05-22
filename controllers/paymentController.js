@@ -6,7 +6,7 @@ import BranchSecret from "../models/BranchSecret.js"; // New schema
 // Step A: Create Razorpay Order (Per-Branch)
 export const createOrder = async (req, res) => {
   try {
-    console.log("payment hit")
+    console.log("hit1");
     const { amount, branchUUID } = req.body;
 
     if (!amount || amount <= 0 || !branchUUID) {
@@ -14,9 +14,10 @@ export const createOrder = async (req, res) => {
         .status(400)
         .json({ success: false, message: "Invalid amount or branchUUID" });
     }
-    
+
     const branchSecret = await BranchSecret.findOne({ branchUUID });
     if (!branchSecret) {
+      console.log("hit2");
       return res
         .status(404)
         .json({ success: false, message: "Branch payment config not found" });
@@ -30,11 +31,11 @@ export const createOrder = async (req, res) => {
     const options = {
       amount: amount * 100, // in paisa
       currency: "INR",
-      receipt: `rcpt_${Math.floor(Math.random() * 10000)}`,
+      receipt: `rcpt_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
     };
-
+    console.log("hit3");
     const order = await razorpay.orders.create(options);
-
+    console.log("hit4");
     res.status(200).json({
       success: true,
       order,
@@ -42,13 +43,11 @@ export const createOrder = async (req, res) => {
     });
   } catch (err) {
     console.error("Order creation failed:", err);
-    res
-      .status(500)
-      .json({
-        success: false,
-        message: "Order creation failed",
-        error: err.message,
-      });
+    res.status(500).json({
+      success: false,
+      message: "Order creation failed",
+      error: err.message,
+    });
   }
 };
 
@@ -105,22 +104,18 @@ export const verifyPayment = async (req, res) => {
         .json({ success: false, message: "Booking not found" });
     }
 
-    res
-      .status(200)
-      .json({
-        success: true,
-        message: "Payment verified",
-        booking: updatedBooking,
-      });
+    res.status(200).json({
+      success: true,
+      message: "Payment verified",
+      booking: updatedBooking,
+    });
   } catch (err) {
     console.error("Payment verification error:", err);
-    res
-      .status(500)
-      .json({
-        success: false,
-        message: "Verification failed",
-        error: err.message,
-      });
+    res.status(500).json({
+      success: false,
+      message: "Verification failed",
+      error: err.message,
+    });
   }
 };
 
