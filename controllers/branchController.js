@@ -68,61 +68,76 @@ export const createBranch = async (req, res) => {
 
     // 3. Save slots if provided
     let insertedSlots = [];
-   if (Array.isArray(slots) && slots.length > 0) {
-  const slotsToCreate = [];
-  const seen = new Set();
+    if (Array.isArray(slots) && slots.length > 0) {
+      const slotsToCreate = [];
+      const seen = new Set();
 
-  slots.forEach((slot) => {
-    const { startTime, endTime, totalTables, availableTables, isActive = true } = slot;
+      slots.forEach((slot) => {
+        const {
+          startTime,
+          endTime,
+          totalTables,
+          availableTables,
+          isActive = true,
+        } = slot;
 
-    if (!startTime || !endTime || totalTables == null || availableTables == null) {
-      console.warn("Skipping slot missing required fields:", slot);
-      return;
-    }
+        if (
+          !startTime ||
+          !endTime ||
+          totalTables == null ||
+          availableTables == null
+        ) {
+          console.warn("Skipping slot missing required fields:", slot);
+          return;
+        }
 
-    if (isNaN(new Date(startTime).getTime()) || isNaN(new Date(endTime).getTime())) {
-      console.warn("Skipping slot invalid date format:", slot);
-      return;
-    }
+        if (
+          isNaN(new Date(startTime).getTime()) ||
+          isNaN(new Date(endTime).getTime())
+        ) {
+          console.warn("Skipping slot invalid date format:", slot);
+          return;
+        }
 
-    const key = `${new Date(startTime).toISOString()}-${new Date(endTime).toISOString()}`;
-    if (seen.has(key)) {
-      console.warn("Skipping duplicate slot:", key);
-      return;
-    }
+        const key = `${new Date(startTime).toISOString()}-${new Date(
+          endTime
+        ).toISOString()}`;
+        if (seen.has(key)) {
+          console.warn("Skipping duplicate slot:", key);
+          return;
+        }
 
-    seen.add(key);
+        seen.add(key);
 
-    slotsToCreate.push({
-      branchUUID: branch.branchUUID,
-      startTime: new Date(startTime),
-      endTime: new Date(endTime),
-      totalTables: Number(totalTables),
-      availableTables: Number(availableTables),
-      isActive,
-    });
-  });
-
-  console.log("Prepared slots to insert:", slotsToCreate);
-
-  if (slotsToCreate.length > 0) {
-    try {
-      const inserted = await Slot.insertMany(slotsToCreate);
-      console.log("Inserted slots:", inserted);
-      insertedSlots = inserted;
-    } catch (err) {
-      console.error("Error inserting slots:", err);
-      return res.status(500).json({
-        status: "error",
-        message: "Failed to insert slots",
-        data: err.message,
+        slotsToCreate.push({
+          branchUUID: branch.branchUUID,
+          startTime: new Date(startTime),
+          endTime: new Date(endTime),
+          totalTables: Number(totalTables),
+          availableTables: Number(availableTables),
+          isActive,
+        });
       });
-    }
-  } else {
-    console.log("No valid slots to insert.");
-  }
-}
 
+      console.log("Prepared slots to insert:", slotsToCreate);
+
+      if (slotsToCreate.length > 0) {
+        try {
+          const inserted = await Slot.insertMany(slotsToCreate);
+          console.log("Inserted slots:", inserted);
+          insertedSlots = inserted;
+        } catch (err) {
+          console.error("Error inserting slots:", err);
+          return res.status(500).json({
+            status: "error",
+            message: "Failed to insert slots",
+            data: err.message,
+          });
+        }
+      } else {
+        console.log("No valid slots to insert.");
+      }
+    }
 
     // Prepare response with branch, secret and slots
     res.status(201).json({
@@ -148,6 +163,7 @@ export const createBranch = async (req, res) => {
 export const getBranches = async (req, res) => {
   try {
     // Fetch all branches
+    console.log("getbranches hit1");
     const branches = await Branch.find().select("-password");
 
     // Map over branches and fetch slots for each
