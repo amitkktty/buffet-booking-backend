@@ -37,6 +37,15 @@ const userModelSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  state: {
+    type: String
+  },
+  district: {
+    type: String
+  },
+  pin: {
+    type: String
+  },
   
   role: {
     type: String,

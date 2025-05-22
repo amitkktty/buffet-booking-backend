@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
-import paymentHistory from "../models/paymentHistory.js";
+import PaymentHistory from "../models/paymentHistory.js";
 
 const bookingSchema = new mongoose.Schema({
   id: {
@@ -74,6 +74,12 @@ const bookingSchema = new mongoose.Schema({
     type: String,
     enum: ["confirmed", "pending", "rejected", "transfer requested"],
     default: "pending",
+  },
+  paymentStatus: {
+    type: String,
+    enum: ["success", "failed"],
+    default: "failed"
+
   },
   payments:[],
   isInfoCompleted: {
