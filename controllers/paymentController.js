@@ -109,6 +109,7 @@ export const verifyPayment = async (req, res) => {
     // Push payment UUID, not Mongo _id
     booking.payments.push(paymentRecord.id);
     booking.isInfoCompleted = true;
+    booking.isOnline = bookingData.isOnline;
     await booking.save(); // triggers isInfoCompleted pre-save hook
 
     return res.status(200).json({
