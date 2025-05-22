@@ -7,7 +7,7 @@ import bcrypt from "bcryptjs";
 // user registration
 export const registerUser = async (req, res) => {
   try {
-    const { name, phone, password} = req.body;
+    const { name, phone, password, role} = req.body;
 
     const existingUser = await UserModel.findOne({ phone });
     if (existingUser) return res.status(400).json({ message: "Phone already registered"});
@@ -21,6 +21,7 @@ export const registerUser = async (req, res) => {
     const newUser = new UserModel({
       name,
       phone,
+      role,
       password: hashedPassword,
     });
     await newUser.save();
