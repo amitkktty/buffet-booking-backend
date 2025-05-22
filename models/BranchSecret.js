@@ -17,7 +17,7 @@ const branchSecretSchema = new mongoose.Schema({
   },
   // You can later add other secrets like:
   // whatsappToken, smtpPassword, etc.
-});
+},  { timestamps: true });
 
 
 export default mongoose.model('BranchSecret', branchSecretSchema);
