@@ -32,7 +32,7 @@ const paymentHistorySchema = new mongoose.Schema ({
   },
   isOnline: {
   type: Boolean,
-  default: false
+  default: true
 },
   paymentDate: {
     type: Date,
