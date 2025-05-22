@@ -2,6 +2,7 @@ import crypto from "crypto";
 import Razorpay from "razorpay";
 import Booking from "../models/userBooking.js";
 import BranchSecret from "../models/BranchSecret.js"; // New schema
+import PaymentHistory from "../models/paymentHistory.js"
 
 // Step A: Create Razorpay Order (Per-Branch)
 export const createOrder = async (req, res) => {
