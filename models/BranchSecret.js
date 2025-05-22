@@ -19,16 +19,5 @@ const branchSecretSchema = new mongoose.Schema({
   // whatsappToken, smtpPassword, etc.
 });
 
-// Hash the password before saving
-branchSecretSchema.pre("save", async function (next) {
-  if (!this.isModified("razorpaySecret")) return next();
-  try {
-    const salt = await bcrypt.genSalt(10);
-    this.razorpaySecret = await bcrypt.hash(this.razorpaySecret, salt);
-    next();
-  } catch (err) {
-    next(err);
-  }
-});
 
 export default mongoose.model('BranchSecret', branchSecretSchema);
