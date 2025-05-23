@@ -362,16 +362,16 @@ export const getBookingsByBranch = async (req, res) => {
 export const bookingConfirmation = async (req, res) => {
   try {
     const { id } = req.params;
-    const { bookingStatus = "", transferBrachId = "" } = req.body || {};
+    const { bookingStatus = "", transferBranchId = "" } = req.body || {};
     const booking = await Booking.findOne({ id });
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
     if (bookingStatus) {
       // transferbranchId - who is tranfering the branch
-      if (transferBrachId) {
-        booking.transferBrachId = booking.branchUUID;
-        booking.branchUUID = transferBrachId;
+      if (transferBranchId) {
+        booking.transferBranchId = booking.branchUUID;
+        booking.branchUUID = transferBranchId;
       }
       booking.bookingStatus = bookingStatus;
     } else {
@@ -380,7 +380,7 @@ export const bookingConfirmation = async (req, res) => {
     await booking.save();
     res.status(200).json({
       message: `${
-        transferBrachId ? "Tranfered to " + transferBrachId : "Booking"
+        transferBranchId ? "Tranfered to " + transferBranchId : "Booking"
       } ${bookingStatus ? bookingStatus : "Confirmed"}`,
     });
   } catch (error) {
