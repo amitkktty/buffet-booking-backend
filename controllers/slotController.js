@@ -1,6 +1,5 @@
 import Slot from "../models/Slot.js";
 import Branch from "../models/Branch.js";
-import { parseSlotTimes } from "../utils/parseSlotTimes.js";
 
 // Create a new slot for a branch
 export const createSlot = async (req, res) => {
@@ -10,87 +9,99 @@ export const createSlot = async (req, res) => {
 
     const branch = await Branch.findOne({ branchUUID });
     if (!branch) {
-      return res.status(404).json({ message: "Branch not found" });
+      return res.status(404).json({
+        status: "error",
+        message: "Branch not found",
+      });
     }
 
     const slotsToInsert = [];
-    const skipped = [];
+
+    const rangeRegex = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
 
     for (const slot of slots) {
-      const { totalTables, availableTables } = slot;
+      const {
+        slotTime,
+        durationMinutes = 90,
+        totalTables,
+        availableTables,
+        isActive = true,
+      } = slot;
 
-      const { startTime, endTime } = parseSlotTimes(slot);
-      if (!startTime || !endTime) {
-        skipped.push({ ...slot, reason: "Invalid or missing startTime/endTime" });
-        continue;
-      }
+      if (!slotTime || totalTables == null || availableTables == null) continue;
+      if (!rangeRegex.test(slotTime)) continue;
 
-      if (totalTables == null || availableTables == null) {
-        skipped.push({ ...slot, reason: "Missing totalTables or availableTables" });
-        continue;
-      }
+      // Check if end time > start time
+      const [_, sh, sm, eh, em] = slotTime.match(rangeRegex).map(Number);
+      const start = sh * 60 + sm;
+      const end = eh * 60 + em;
+      if (end <= start) continue;
 
-      if (Number(availableTables) > Number(totalTables)) {
-        skipped.push({ ...slot, reason: "availableTables > totalTables" });
-        continue;
-      }
-
-      const overlap = await Slot.findOne({
-        branchUUID,
-        startTime: { $lt: endTime },
-        endTime: { $gt: startTime },
-      });
-
-      if (overlap) {
-        skipped.push({ ...slot, reason: "Overlapping slot exists for this branch" });
-        continue;
-      }
+      if (availableTables > totalTables) continue;
 
       slotsToInsert.push({
         branchUUID,
-        startTime,
-        endTime,
-        totalTables: Number(totalTables),
-        availableTables: Number(availableTables),
+        slotTime,
+        durationMinutes,
+        totalTables,
+        availableTables,
+        isActive,
       });
     }
 
     if (slotsToInsert.length === 0) {
-      return res.status(400).json({ message: "No valid slots to insert", skipped });
+      return res.status(400).json({
+        status: "error",
+        message: "No valid slots to insert",
+      });
     }
 
-    const inserted = await Slot.insertMany(slotsToInsert);
+    const inserted = await Slot.insertMany(slotsToInsert, { ordered: false });
 
     return res.status(201).json({
-      message: `Inserted ${inserted.length} slot(s)`,
-      slots: inserted,
-      skipped,
+      status: "success",
+      message: `Inserted ${inserted.length} slot(s) successfully`,
+      data: inserted,
     });
   } catch (error) {
-    console.error("Slot creation error:", error);
-    res.status(500).json({ message: "Error creating slots", error });
+    if (error.code === 11000 || error.writeErrors) {
+      const insertedCount = error.result?.nInserted || 0;
+      const duplicates = error.writeErrors?.map((e) => e.err.op.slotTime);
+      return res.status(207).json({
+        status: "error",
+        message: `Partial success. ${insertedCount} slot(s) inserted. Duplicates skipped.`,
+        data: { duplicates },
+      });
+    }
+
+    res.status(500).json({
+      status: "error",
+      message: "Error creating slots",
+      data: error,
+    });
   }
 };
 
 
-// Get all slots for a branch (optionally filtered by date range)
+// Get all slots for a branch
 export const getSlotsByBranch = async (req, res) => {
   try {
     const { branchUUID } = req.params;
-    const { startDate, endDate } = req.query; // Optional date filters
+    const filter = { branchUUID };
 
-    let filter = { branchUUID };
-    if (startDate && endDate) {
-      filter.startTime = {
-        $gte: new Date(startDate),
-        $lt: new Date(endDate),
-      };
-    }
+    const slots = await Slot.find(filter).sort({ slotTime: 1 });
 
-    const slots = await Slot.find(filter).sort({ startTime: 1 });
-    res.json(slots);
+    return res.json({
+      status: "success",
+      message: "Slots fetched successfully",
+      data: slots,
+    });
   } catch (error) {
-    res.status(500).json({ message: "Error fetching slots", error });
+    res.status(500).json({
+      status: "error",
+      message: "Error fetching slots",
+      data: error,
+    });
   }
 };
 
@@ -100,14 +111,24 @@ export const getSlotById = async (req, res) => {
     const { slotUUID } = req.params;
 
     const slot = await Slot.findOne({ slotUUID });
-    if (!slot) return res.status(404).json({ message: "Slot not found" });
+    if (!slot) {
+      return res.status(404).json({
+        status: "error",
+        message: "Slot not found",
+      });
+    }
 
-    res.json({
+    return res.json({
       status: "success",
+      message: "Slot fetched successfully",
       data: slot,
     });
   } catch (error) {
-    res.status(500).json({ message: "Error fetching slot", error });
+    res.status(500).json({
+      status: "error",
+      message: "Error fetching slot",
+      data: error,
+    });
   }
 };
 
@@ -118,117 +139,115 @@ export const updateSlot = async (req, res) => {
     const updateData = { ...req.body };
     delete updateData.slotUUID;
 
-    const existingSlot = await Slot.findOne({ slotUUID });
-    if (!existingSlot) {
-      return res.status(404).json({ message: "Slot not found" });
+    const rangeRegex = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
+
+    if (updateData.slotTime) {
+      if (!rangeRegex.test(updateData.slotTime)) {
+        return res.status(400).json({
+          status: "error",
+          message: "slotTime must be in HH:mm-HH:mm 24h format",
+        });
+      }
+
+      const [_, sh, sm, eh, em] = updateData.slotTime.match(rangeRegex).map(Number);
+      const start = sh * 60 + sm;
+      const end = eh * 60 + em;
+
+      if (end <= start) {
+        return res.status(400).json({
+          status: "error",
+          message: "slotTime end must be after start",
+        });
+      }
     }
 
-    const { startTime, endTime } = parseSlotTimes(updateData);
-    if (!startTime || !endTime) {
-      return res.status(400).json({ message: "Invalid startTime or endTime" });
+    const currentSlot = await Slot.findOne({ slotUUID });
+    if (!currentSlot) {
+      return res.status(404).json({
+        status: "error",
+        message: "Slot not found",
+      });
     }
 
-    // Check for overlaps with other slots
-    const overlap = await Slot.findOne({
-      branchUUID: existingSlot.branchUUID,
-      slotUUID: { $ne: slotUUID },
-      startTime: { $lt: endTime },
-      endTime: { $gt: startTime },
-    });
+    const totalTables =
+      updateData.totalTables !== undefined
+        ? updateData.totalTables
+        : currentSlot.totalTables;
 
-    if (overlap) {
-      return res.status(409).json({ message: "Updated slot would overlap with existing slot" });
+    const availableTables =
+      updateData.availableTables !== undefined
+        ? updateData.availableTables
+        : currentSlot.availableTables;
+
+    if (availableTables > totalTables) {
+      return res.status(400).json({
+        status: "error",
+        message: "Available tables cannot exceed total tables",
+      });
     }
 
     const updatedSlot = await Slot.findOneAndUpdate(
       { slotUUID },
-      { ...updateData, startTime, endTime },
-      { new: true, runValidators: true }
+      updateData,
+      {
+        new: true,
+        runValidators: true,
+      }
     );
 
-    res.json(updatedSlot);
+    return res.json({
+      status: "success",
+      message: "Slot updated successfully",
+      data: updatedSlot,
+    });
   } catch (error) {
-    res.status(500).json({ message: "Error updating slot", error });
+    if (error.code === 11000) {
+      return res.status(409).json({
+        status: "error",
+        message: "Duplicate slotTime for this branch (conflict)",
+      });
+    }
+
+    res.status(500).json({
+      status: "error",
+      message: "Error updating slot",
+      data: error.message || error,
+    });
   }
 };
+
 
 
 // Bulk update slots for a branch
 export const bulkUpdateSlots = async (req, res) => {
   try {
     const { branchUUID } = req.params;
-    const updates = req.body.slots || [];
+    const updateData = req.body;
 
-    if (!branchUUID || !Array.isArray(updates) || updates.length === 0) {
-      return res.status(400).json({ message: "Invalid input for bulk update" });
-    }
-
-    const updated = [];
-    const skipped = [];
-
-    for (const update of updates) {
-      const { slotUUID } = update;
-      if (!slotUUID) {
-        skipped.push({ ...update, reason: "Missing slotUUID" });
-        continue;
-      }
-
-      const { startTime, endTime } = parseSlotTimes(update);
-      if (!startTime || !endTime) {
-        skipped.push({ ...update, reason: "Invalid startTime or endTime" });
-        continue;
-      }
-
-      // Find the current slot to ensure it exists and belongs to this branch
-      const currentSlot = await Slot.findOne({ slotUUID, branchUUID });
-      if (!currentSlot) {
-        skipped.push({ ...update, reason: "Slot not found in this branch" });
-        continue;
-      }
-
-      // Check for overlaps excluding the current slot
-      const overlap = await Slot.findOne({
-        branchUUID,
-        slotUUID: { $ne: slotUUID },
-        startTime: { $lt: endTime },
-        endTime: { $gt: startTime },
+       if ('slotTime' in updateData) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Bulk update of slotTime is not allowed due to uniqueness constraints. Update slotTime individually.',
       });
-
-      if (overlap) {
-        skipped.push({ ...update, reason: "Overlaps with another slot" });
-        continue;
-      }
-
-      const updatePayload = {
-        startTime,
-        endTime,
-      };
-
-      if (update.totalTables != null) updatePayload.totalTables = Number(update.totalTables);
-      if (update.availableTables != null) updatePayload.availableTables = Number(update.availableTables);
-
-      const result = await Slot.findOneAndUpdate(
-        { slotUUID },
-        updatePayload,
-        { new: true, runValidators: true }
-      );
-
-      if (result) updated.push(result);
-      else skipped.push({ ...update, reason: "Failed to update" });
     }
 
-    return res.status(207).json({
-      message: `${updated.length} slot(s) updated successfully`,
-      updated,
-      skipped,
+    const result = await Slot.updateMany({ branchUUID }, updateData, {
+      runValidators: true,
     });
 
+    return res.json({
+      status: "success",
+      message: `Updated ${result.modifiedCount} slot(s)`,
+      data: result,
+    });
   } catch (error) {
-    console.error("Bulk update error:", error);
-    res.status(500).json({ message: "Error during bulk update", error });
+    res.status(500).json({
+      status: "error",
+      message: "Error bulk updating slots",
+      data: error,
+    });
   }
 };
-
 
 // Delete a slot by slotUUID
 export const deleteSlot = async (req, res) => {
@@ -236,10 +255,24 @@ export const deleteSlot = async (req, res) => {
     const { slotUUID } = req.params;
 
     const deleted = await Slot.findOneAndDelete({ slotUUID });
-    if (!deleted) return res.status(404).json({ message: "Slot not found" });
 
-    res.json({ message: "Slot deleted successfully" });
+    if (!deleted) {
+      return res.status(404).json({
+        status: "error",
+        message: "Slot not found",
+      });
+    }
+
+    return res.json({
+      status: "success",
+      message: "Slot deleted successfully",
+      data: deleted,
+    });
   } catch (error) {
-    res.status(500).json({ message: "Error deleting slot", error });
+    res.status(500).json({
+      status: "error",
+      message: "Error deleting slot",
+      data: error,
+    });
   }
 };

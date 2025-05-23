@@ -60,7 +60,7 @@ branchSchema.pre("save", async function (next) {
 // Clean up API responses
 branchSchema.set("toJSON", {
   transform: function (doc, ret) {
-    ret.id = ret._id;
+    // ret.id = ret._id;
     delete ret._id;
     delete ret.__v;
     delete ret.password;
