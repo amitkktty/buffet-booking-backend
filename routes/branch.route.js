@@ -34,7 +34,7 @@ router.delete( "/:branchUUID",
   deleteBranch
 );
 
-router.post('/uploadPhoto/:id', upload.single('displayPhoto'), uploadBranchPhoto);
+router.post('/uploadPhoto/:branchUUID', upload.single('displayPhoto'), uploadBranchPhoto);
 
 export default router;
 

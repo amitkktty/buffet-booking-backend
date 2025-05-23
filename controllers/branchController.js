@@ -22,9 +22,10 @@ export const createBranch = async (req, res) => {
       mapLink,
       razorpayKey,
       razorpaySecret,
-      slots = [],
+      slots,
     } = req.body;
 
+ const slotData = JSON.parse(slots); 
     const existingBranch = await Branch.findOne({ email });
     if (existingBranch) {
       return res.status(400).json({
@@ -63,13 +64,13 @@ export const createBranch = async (req, res) => {
     }
 
     let insertedSlots = [];
-    if (Array.isArray(slots) && slots.length > 0) {
+    if (Array.isArray(slotData) && slotData.length > 0) {
       const slotsToCreate = [];
       const seen = new Set();
 
       const rangeRegex = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
 
-      slots.forEach((slot) => {
+      slotData.forEach((slot) => {
         const {
           slotTime,
           totalTables,
@@ -149,7 +150,6 @@ export const createBranch = async (req, res) => {
     });
   }
 };
-
 
 export const getBranches = async (req, res) => {
   try {
