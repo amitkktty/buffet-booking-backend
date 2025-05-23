@@ -19,12 +19,31 @@ const userModelSchema = new mongoose.Schema(
     },
     email: {
       type: String,
+      default: ""
     },
     address: {
       type: String,
+      default: ""
+    },
+     state: {
+      type: String,
+      default: ""
+    },
+    district: {
+      type: String,
+      default: ""
+    },
+    country: {
+      type: String,
+      default: ""
+    },
+    pin: {
+      type: String,
+      default: ""
     },
     password: {
       type: String,
+      default: ""
     },
     verificationCode: {
       type: String,
@@ -36,16 +55,6 @@ const userModelSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
-    state: {
-      type: String,
-    },
-    district: {
-      type: String,
-    },
-    pin: {
-      type: String,
-    },
-
     role: {
       type: String,
       enum: ["user", "admin"],

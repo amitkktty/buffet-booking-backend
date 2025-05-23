@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 export const sendVerificationCode = async (phone) => {
   const user = await UserModel.findOne({ phone });
   if (!user) throw new Error("User not found");
+  
 
   const code = "1234";
   user.verificationCode = code;
@@ -20,6 +21,10 @@ export const verifyCode = async ({ phone, code, purpose, newPassword }) =>
     throw new Error("User not found");
   if (!user.verificationCode) 
     throw new Error("No code found for this user");
+
+  console.log('verifyCode123',`${user.verificationCode}` !== `${code}`)
+  console.log('verifyCode123',`${user.verificationCode}`)
+  console.log( `${code}`)
   if (`${user.verificationCode}` !== `${code}`) 
     throw new Error("Invalid code");
   if (Date.now() > user.verificationCodeExpire) 
