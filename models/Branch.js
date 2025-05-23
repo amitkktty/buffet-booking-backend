@@ -43,6 +43,12 @@ const branchSchema = new mongoose.Schema({
   },
   mapLink: { type: String, trim: true, required: true },
   isActive: { type: Boolean, default: true },
+   verificationCode: {
+      type: String,
+    },
+    verificationCodeExpire: {
+      type: Date,
+    },
 },  { timestamps: true });
 
 // Hash the password before saving
