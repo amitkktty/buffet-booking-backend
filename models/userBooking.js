@@ -77,6 +77,7 @@ const bookingSchema = new mongoose.Schema(
       default: "pending",
     },
     payments: [],
+    
     isInfoCompleted: {
       type: Boolean,
       default: false,
@@ -89,13 +90,14 @@ bookingSchema.pre("save", function (next) {
   const requiredFields = [
     this.name,
     this.phone,
-    this.email,
-    this.bookingPurpose,
+    // this.email,
+    // this.bookingPurpose,
     this.bookingDate,
     this.adult,
     this.timeSlot,
     this.branchUUID,
     this.userId,
+    this.payments[0],
   ];
 
   const allFilled = requiredFields.every((field) => {
