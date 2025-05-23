@@ -102,7 +102,7 @@ export const forgotPassword = async (req, res) => {
 // update user
 export const updateUser = async (req, res) => {
   try {
-    const userId = req.user.id;
+    const userId = req.params;
     const updatedData = req.body;
     if (updatedData.password) {
       updatedData.password = await bcrypt.hash(updatedData.password, 10);
