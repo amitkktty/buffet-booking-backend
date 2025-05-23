@@ -102,12 +102,12 @@ export const forgotPassword = async (req, res) => {
 // update user
 export const updateUser = async (req, res) => {
   try {
-    const id = req.params;
+    const { id } = req.params;
     const updatedData = req.body;
     if (updatedData.password) {
       updatedData.password = await bcrypt.hash(updatedData.password, 10);
     }
-    const updatedUser = await UserModel.findByIdAndUpdate(id, updatedData, { new: true });
+    const updatedUser = await UserModel.findOneAndUpdate({id}, updatedData, { new: true });
     res.json({ message: "User updated", user: updatedUser });
   } catch (error) {
     res.status(500).json({message: "Updation Failed", error: error.message });
