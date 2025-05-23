@@ -77,6 +77,7 @@ const bookingSchema = new mongoose.Schema(
       default: "pending",
     },
     payments: [],
+    
     isInfoCompleted: {
       type: Boolean,
       default: false,

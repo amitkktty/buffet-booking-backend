@@ -17,7 +17,7 @@ export const verifyCode = async ({ phone, code, purpose, newPassword }) => {
   const user = await UserModel.findOne({ phone });
   if (!user) throw new Error("User not found");
   if (!user.verificationCode) throw new Error("No code found for this user");
-  if (user.verificationCode.toString() !== code.toString()) throw new Error("Invalid code");
+  if (user.verificationCode !== code) throw new Error("Invalid code");
   if (Date.now() > user.verificationCodeExpire) throw new Error("Code expired");
 
   if (purpose === "verifyOtp") {
