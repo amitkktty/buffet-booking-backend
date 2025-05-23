@@ -224,11 +224,7 @@ export const getAllUserById = async (req, res) => {
     {
       return res.status(404).json({message: "Unable get User By ID"  });
     }
-<<<<<<< HEAD
-    res.status(200).json({message: "User Fetched Successfully By ID", data: allUser});
-=======
     res.status(200).json({message: "User Fetched Successfully By ID" , data: allUser});
->>>>>>> ecd38aa87e6c97abbd846eaed4aa17717dfba774
     
   } catch (error) {
     res.status(500).json({message: "Unable to Fetch User By ID", error: error.message });
