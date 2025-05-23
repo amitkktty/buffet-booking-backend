@@ -21,7 +21,7 @@ router.post("/register",authenticate, registerUser);
 router.post("/login",authenticate, loginUser);
 router.post("/forgot-password", authenticate, forgotPassword);
 
-router.put("/update/:userId", authenticate, updateUser);
+router.put("/update/:id", authenticate, updateUser);
 
 router.post('/partial', authenticate, partialBooking);
 
