@@ -222,9 +222,9 @@ export const getAllUserById = async (req, res) => {
     const allUser = await UserModel.findOne({ id });
     if(!allUser)
     {
-      return res.status(404).json({message: "Unable get User By ID" });
+      return res.status(404).json({message: "Unable get User By ID"  });
     }
-    res.status(200).json({message: "User Fetched Successfully By ID"});
+    res.status(200).json({message: "User Fetched Successfully By ID" , data: allUser});
     
   } catch (error) {
     res.status(500).json({message: "Unable to Fetch User By ID", error: error.message });
