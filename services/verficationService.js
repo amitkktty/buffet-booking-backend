@@ -13,17 +13,23 @@ export const sendVerificationCode = async (phone) => {
   return code;
 };
 
-export const verifyCode = async ({ phone, code, purpose, newPassword }) => {
+export const verifyCode = async ({ phone, code, purpose, newPassword }) => 
+  {
   const user = await UserModel.findOne({ phone });
-  if (!user) throw new Error("User not found");
-  if (!user.verificationCode) throw new Error("No code found for this user");
-  if (user.verificationCode !== code) throw new Error("Invalid code");
-  if (Date.now() > user.verificationCodeExpire) throw new Error("Code expired");
+  if (!user) 
+    throw new Error("User not found");
+  if (!user.verificationCode) 
+    throw new Error("No code found for this user");
+  if (parseInt(user.verificationCode) !== parseInt(code)) 
+    throw new Error("Invalid code");
+  if (Date.now() > user.verificationCodeExpire) 
+    throw new Error("Code expired");
 
   if (purpose === "verifyOtp") {
     user.isVerified = true;
   } else if (purpose === "resetPassword") {
-    if (!newPassword) throw new Error("New password required");
+    if (!newPassword) 
+      throw new Error("New password required");
     const hashed = await bcrypt.hash(newPassword, 10);
     user.password = hashed;
   }
