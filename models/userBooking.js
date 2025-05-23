@@ -16,7 +16,7 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
-    transferBrachId: {
+    transferBranchId: {
       type: String,
       default: "",
     },
