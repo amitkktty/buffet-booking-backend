@@ -20,7 +20,7 @@ export const verifyCode = async ({ phone, code, purpose, newPassword }) =>
     throw new Error("User not found");
   if (!user.verificationCode) 
     throw new Error("No code found for this user");
-  if (parseInt(user.verificationCode) !== parseInt(code)) 
+  if (`${user.verificationCode}` !== `${code}`) 
     throw new Error("Invalid code");
   if (Date.now() > user.verificationCodeExpire) 
     throw new Error("Code expired");
