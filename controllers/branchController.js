@@ -151,6 +151,7 @@ export const createBranch = async (req, res) => {
   }
 };
 
+//GET Branch details along with its slots
 export const getBranches = async (req, res) => {
   try {
     const branches = await Branch.find().select("-password");
