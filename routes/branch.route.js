@@ -6,7 +6,8 @@ import {
   updateBranchInfo,
   getAllBranchesBasicInfo,
   deleteBranch,
-  uploadBranchPhoto ,
+  uploadBranchPhoto, 
+  updateBranchAllDetails,
 } from "../controllers/branchController.js"; 
 import upload from '../middleware/upload.js';
 
@@ -27,7 +28,7 @@ router.get("/basic-info", authenticate, getAllBranchesBasicInfo);
 // Get a branch by UUID
 router.get("/:branchUUID", getBranchByUUID); // Fetch branch by UUID
 
-router.put("/:branchUUID", authenticate, upload.single('displayPhoto'), updateBranchInfo);
+router.put("/:branchUUID", authenticate, upload.single('displayPhoto'), updateBranchAllDetails);
 
 router.delete( "/:branchUUID",
   // Only admin should be allowed to delete
