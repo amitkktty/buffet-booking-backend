@@ -227,7 +227,7 @@ export const getAllBooking = async (req, res) => {
     filter.userId = userId;
   }
   if (branchUUID) {
-    filter.branchId = branchUUID;
+    filter.branchUUID = branchUUID;
   }
   try {
     const sortKey = isLead ? "bookDate" : "bookingDate";
@@ -293,15 +293,30 @@ export const getBookingById = async (req, res) => {
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
-    res
-      .status(200)
-      .json({ message: "booking fetched successfully by ID", data: booking });
+
+    // Payment history fetch
+    const paymentHistories = await PaymentHistory.find({
+      bookingId: booking.id,
+    });
+
+    // Combine booking with payment history
+    const bookingWithPayment = {
+      ...booking.toObject(),
+      paymentHistories,
+    };
+
+    res.status(200).json({
+      message: "Booking fetched successfully by ID",
+      data: bookingWithPayment,
+    });
   } catch (error) {
-    res
-      .status(500)
-      .json({ messag: "Unable to get booking by ID", error: error.message });
+    res.status(500).json({
+      message: "Unable to get booking by ID",
+      error: error.message,
+    });
   }
 };
+
 
 // delete booking by ID
 export const deleteBooking = async (req, res) => {
