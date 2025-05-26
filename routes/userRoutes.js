@@ -6,7 +6,8 @@ import {
     updateUser, 
     deleteUser, 
     getAllUser, 
-    getAllUserById 
+    getAllUserById,
+    getprofile 
 } from "../controllers/userController.js";
 
 import { 
@@ -21,6 +22,7 @@ router.post("/login",authenticate, loginUser);
 router.post("/forgot-password", authenticate, forgotPassword);
 
 router.put("/update/:id", authenticate, updateUser);
+router.get("/profile/:id", authenticate, getprofile);
 
 router.delete("/:id",authenticate, authorize(["admin"]), deleteUser);
 router.get("/",authenticate,authorize(["admin"]), getAllUser);

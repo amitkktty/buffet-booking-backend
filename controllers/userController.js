@@ -1,5 +1,5 @@
-import UserModel from "../models/userRegister.js";
 import Branch from "../models/Branch.js";
+import UserModel from "../models/userRegister.js";
 import {
   verifyCode,
   sendVerificationCode,
@@ -13,6 +13,62 @@ const setCookies = (res, token) => {
     maxAge: 2 * 24 * 60 * 60 * 1000,
   });
 };
+
+export const getprofile = async (req, res) => {
+  const { id } = req.params;
+  try {
+    let user = await UserModel.findOne({ id });
+    if (user) {
+      res.status(200).json({
+        data: {
+          id: user.id,
+          name: user.name,
+          phone: user.phone,
+          email: user.email,
+          address: user.address,
+          state: user.state,
+          district: user.district,
+          country: user.country,
+          pin: user.pin,
+          role: user.role,
+          isVerified: user.isVerified,
+          createdAt: user.createdAt,
+          updatedAt: user.updatedAt,
+        },
+      });
+    }
+
+    let branch = await Branch.findOne({ branchUUId:id });
+    if (branch) {
+      res.status(200).json({
+        data: {
+          id: branch.branchUUID,
+          name: branch.name,
+          authorizedPerson: branch.authorizedPerson,
+          address: branch.address,
+          locality: branch.locality,
+          city: branch.city,
+          state: branch.state,
+          pin: branch.pin,
+          phone: branch.contact,
+          email: branch.email,
+          role: branch.role,
+          photo: branch.displayPhoto,
+          mapLink: branch.mapLink,
+          isActive: branch.isActive,
+          createdAt: branch.createdAt,
+          updatedAt: branch.updatedAt,
+
+        },
+      });
+    }
+
+     res.status(404).json({ message: "Profile not found" });
+  } catch (error) {
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
 // user registration
 export const registerUser = async (req, res) => {
   try {
