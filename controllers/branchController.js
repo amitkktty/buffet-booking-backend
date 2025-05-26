@@ -22,9 +22,10 @@ export const createBranch = async (req, res) => {
       mapLink,
       razorpayKey,
       razorpaySecret,
-      slots = [],
+      slots,
     } = req.body;
 
+    const slotData = JSON.parse(slots);
     const existingBranch = await Branch.findOne({ email });
     if (existingBranch) {
       return res.status(400).json({
@@ -63,13 +64,13 @@ export const createBranch = async (req, res) => {
     }
 
     let insertedSlots = [];
-    if (Array.isArray(slots) && slots.length > 0) {
+    if (Array.isArray(slotData) && slotData.length > 0) {
       const slotsToCreate = [];
       const seen = new Set();
 
       const rangeRegex = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
 
-      slots.forEach((slot) => {
+      slotData.forEach((slot) => {
         const {
           slotTime,
           totalTables,
@@ -82,13 +83,29 @@ export const createBranch = async (req, res) => {
           return;
         }
 
+        const total = Number(totalTables);
+        const available = Number(availableTables);
+
+        if (isNaN(total) || isNaN(available)) {
+          console.warn("Skipping slot with invalid number values:", slot);
+          return;
+        }
+
+        if (available > total) {
+          console.warn("Skipping slot where availableTables > totalTables:", slot);
+          return;
+        }
+
         if (!rangeRegex.test(slotTime)) {
           console.warn("Skipping slot invalid slotTime format:", slot);
           return;
         }
 
-        if (availableTables > totalTables) {
-          console.warn("Skipping slot where availableTables > totalTables:", slot);
+        const [, sh, sm, eh, em] = slotTime.match(rangeRegex).map(Number);
+        const start = sh * 60 + sm;
+        const end = eh * 60 + em;
+        if (end <= start) {
+          console.warn("Skipping slot where endTime <= startTime:", slot);
           return;
         }
 
@@ -102,24 +119,27 @@ export const createBranch = async (req, res) => {
         slotsToCreate.push({
           branchUUID: branch.branchUUID,
           slotTime,
-          totalTables: Number(totalTables),
-          availableTables: Number(availableTables),
+          totalTables: total,
+          availableTables: available,
           isActive,
         });
       });
 
       if (slotsToCreate.length > 0) {
         try {
-          const inserted = await Slot.insertMany(slotsToCreate, { ordered: false });
+          const inserted = await Slot.insertMany(slotsToCreate, {
+            ordered: false,
+          });
           insertedSlots = inserted;
         } catch (err) {
           if (err.code === 11000 || err.writeErrors) {
             return res.status(207).json({
               status: "error",
-              message: "Partial success. Some slots inserted, others duplicate.",
+              message:
+                "Partial success. Some slots inserted, others duplicate.",
               data: {
                 inserted: insertedSlots,
-                duplicates: err.writeErrors?.map(e => e.err.op.slotTime),
+                duplicates: err.writeErrors?.map((e) => e.err.op.slotTime),
               },
             });
           }
@@ -150,7 +170,105 @@ export const createBranch = async (req, res) => {
   }
 };
 
+export const updateBranchAllDetails = async (req, res) => {
+  try {
+    const { branchUUID } = req.params;
+    const updates = req.body;
+    const slotUpdates = JSON.parse(updates.slots || "[]");
 
+    const branch = await Branch.findOne({ branchUUID });
+    if (!branch) {
+      return res
+        .status(404)
+        .json({ status: "error", message: "Branch not found" });
+    }
+
+    // Handle optional file upload
+    if (req.file) {
+      updates.displayPhoto = `/uploads/${req.file.filename}`;
+    }
+
+    // Only update the fields that are present and non-empty
+    const allowedFields = [
+      "name",
+      "authorizedPerson",
+      "address",
+      "locality",
+      "city",
+      "state",
+      "pin",
+      "contact",
+      "email",
+      "password",
+      "mapLink",
+      "razorpayKey",
+      "razorpaySecret",
+      "displayPhoto",
+    ];
+
+    allowedFields.forEach((field) => {
+      if (updates[field] !== undefined && updates[field] !== "") {
+        branch[field] = updates[field];
+      }
+    });
+
+    await branch.save();
+
+    // Update Razorpay secrets if provided
+    let secretDoc = null;
+    if (updates.razorpayKey && updates.razorpaySecret) {
+      secretDoc = await BranchSecret.findOneAndUpdate(
+        { branchUUID },
+        {
+          razorpayKey: updates.razorpayKey,
+          razorpaySecret: updates.razorpaySecret,
+        },
+        { new: true, upsert: true }
+      );
+    }
+
+    // Process slots update
+    let updatedSlots = [];
+    if (Array.isArray(slotUpdates)) {
+      for (const slot of slotUpdates) {
+        const { slotUUID, slotTime, totalTables, availableTables, isActive } =
+          slot;
+
+        if (!slotUUID) continue;
+
+        const slotDoc = await Slot.findOne({ slotUUID });
+        if (!slotDoc) continue;
+
+        if (slotTime) slotDoc.slotTime = slotTime;
+        if (totalTables != null) slotDoc.totalTables = Number(totalTables);
+        if (availableTables != null)
+          slotDoc.availableTables = Number(availableTables);
+        if (typeof isActive === "boolean") slotDoc.isActive = isActive;
+
+        await slotDoc.save();
+        updatedSlots.push(slotDoc);
+      }
+    }
+
+    res.status(200).json({
+      status: "success",
+      message: "Branch updated successfully",
+      data: {
+        branch,
+        secret: secretDoc,
+        slots: updatedSlots,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({
+      status: "error",
+      message: "Failed to update branch",
+      data: err.message,
+    });
+  }
+};
+
+//GET Branch details along with its slots
 export const getBranches = async (req, res) => {
   try {
     const branches = await Branch.find().select("-password");

@@ -3,10 +3,10 @@ import {
   createBranch,
   getBranches,
   getBranchByUUID,
-  updateBranchInfo,
   getAllBranchesBasicInfo,
   deleteBranch,
-  uploadBranchPhoto ,
+  uploadBranchPhoto, 
+  updateBranchAllDetails,
 } from "../controllers/branchController.js"; 
 import upload from '../middleware/upload.js';
 
@@ -28,15 +28,14 @@ router.get("/basic-info", authenticate, getAllBranchesBasicInfo);
 // Get a branch by UUID
 router.get("/:branchUUID", authorize(['admin', 'branch']), getBranchByUUID); // Fetch branch by UUID
 
-router.put("/:branchUUID", authenticate, authorize(['admin', 'branch']), updateBranchInfo);
+router.put("/:branchUUID", authenticate, authorize(['admin']), upload.single('displayPhoto'), updateBranchAllDetails);
 
 router.delete( "/:branchUUID", authenticate, authorize(['admin']),
   // Only admin should be allowed to delete
   deleteBranch
 );
 
-router.post('/uploadPhoto/:id', authenticate, authorize(['admin', 'branch']), upload.single('displayPhoto'), uploadBranchPhoto);
+router.post('/uploadPhoto/:branchUUID', authenticate, authorize(['admin', 'branch']), upload.single('displayPhoto'), uploadBranchPhoto);
 
 export default router;
 
-// authorize("admin"),
