@@ -3,7 +3,6 @@ import {
   createBranch,
   getBranches,
   getBranchByUUID,
-  updateBranchInfo,
   getAllBranchesBasicInfo,
   deleteBranch,
   uploadBranchPhoto, 

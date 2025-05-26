@@ -68,8 +68,7 @@ export const createBranch = async (req, res) => {
       const slotsToCreate = [];
       const seen = new Set();
 
-      const rangeRegex =
-        /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
+      const rangeRegex = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
 
       slotData.forEach((slot) => {
         const {
@@ -84,16 +83,29 @@ export const createBranch = async (req, res) => {
           return;
         }
 
+        const total = Number(totalTables);
+        const available = Number(availableTables);
+
+        if (isNaN(total) || isNaN(available)) {
+          console.warn("Skipping slot with invalid number values:", slot);
+          return;
+        }
+
+        if (available > total) {
+          console.warn("Skipping slot where availableTables > totalTables:", slot);
+          return;
+        }
+
         if (!rangeRegex.test(slotTime)) {
           console.warn("Skipping slot invalid slotTime format:", slot);
           return;
         }
 
-        if (availableTables > totalTables) {
-          console.warn(
-            "Skipping slot where availableTables > totalTables:",
-            slot
-          );
+        const [, sh, sm, eh, em] = slotTime.match(rangeRegex).map(Number);
+        const start = sh * 60 + sm;
+        const end = eh * 60 + em;
+        if (end <= start) {
+          console.warn("Skipping slot where endTime <= startTime:", slot);
           return;
         }
 
@@ -107,8 +119,8 @@ export const createBranch = async (req, res) => {
         slotsToCreate.push({
           branchUUID: branch.branchUUID,
           slotTime,
-          totalTables: Number(totalTables),
-          availableTables: Number(availableTables),
+          totalTables: total,
+          availableTables: available,
           isActive,
         });
       });

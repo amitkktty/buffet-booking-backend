@@ -1,7 +1,7 @@
 import Slot from "../models/Slot.js";
 import Branch from "../models/Branch.js";
 
-// Create a new slot for a branch
+// Create new slots for a branch
 export const createSlot = async (req, res) => {
   try {
     const { branchUUID } = req.params;
@@ -28,23 +28,43 @@ export const createSlot = async (req, res) => {
         isActive = true,
       } = slot;
 
-      if (!slotTime || totalTables == null || availableTables == null) continue;
-      if (!rangeRegex.test(slotTime)) continue;
+      if (!slotTime || totalTables == null || availableTables == null) {
+        console.warn("Skipping slot: Missing required fields", slot);
+        continue;
+      }
 
-      // Check if end time > start time
-      const [_, sh, sm, eh, em] = slotTime.match(rangeRegex).map(Number);
+      const total = Number(totalTables);
+      const available = Number(availableTables);
+
+      if (isNaN(total) || isNaN(available)) {
+        console.warn("Skipping slot: Invalid number format", slot);
+        continue;
+      }
+
+      if (available > total) {
+        console.warn("Skipping slot: Available tables exceed total", slot);
+        continue;
+      }
+
+      if (!rangeRegex.test(slotTime)) {
+        console.warn("Skipping slot: Invalid time format", slot);
+        continue;
+      }
+
+      const [, sh, sm, eh, em] = slotTime.match(rangeRegex).map(Number);
       const start = sh * 60 + sm;
       const end = eh * 60 + em;
-      if (end <= start) continue;
-
-      if (availableTables > totalTables) continue;
+      if (end <= start) {
+        console.warn("Skipping slot: End time not greater than start time", slot);
+        continue;
+      }
 
       slotsToInsert.push({
         branchUUID,
         slotTime,
         durationMinutes,
-        totalTables,
-        availableTables,
+        totalTables: total,
+        availableTables: available,
         isActive,
       });
     }
@@ -82,9 +102,8 @@ export const createSlot = async (req, res) => {
   }
 };
 
-
 // Get all slots for a branch
-export const getSlotsByBranch = async (req, res) => {
+export const getSlotsByBranch = async (req, res) => { 
   try {
     const { branchUUID } = req.params;
     const filter = { branchUUID };
