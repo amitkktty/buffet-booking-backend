@@ -12,29 +12,30 @@ import upload from '../middleware/upload.js';
 
 // import { authorize } from "../middleware/auth.js";
 import { authenticate } from "../middleware/authenticate.js";
+import { authorize } from "../middleware/authorize.js";
 
 const router = express.Router();
 
 // Super Admin creates branch
-router.post("/", authenticate, upload.single('displayPhoto'), createBranch);
+router.post("/", authenticate, authorize(['admin']), upload.single('displayPhoto'), createBranch);
 
 // Anyone logged in can view branches
-router.get("/", getBranches);
+router.get("/", authenticate, authorize(['admin']), getBranches);
 
 //to get only name and contact of branches
 router.get("/basic-info", authenticate, getAllBranchesBasicInfo);
 
 // Get a branch by UUID
-router.get("/:branchUUID", getBranchByUUID); // Fetch branch by UUID
+router.get("/:branchUUID", authorize(['admin', 'branch']), getBranchByUUID); // Fetch branch by UUID
 
-router.put("/:branchUUID", authenticate, updateBranchInfo);
+router.put("/:branchUUID", authenticate, authorize(['admin', 'branch']), updateBranchInfo);
 
-router.delete( "/:branchUUID",
+router.delete( "/:branchUUID", authenticate, authorize(['admin']),
   // Only admin should be allowed to delete
   deleteBranch
 );
 
-router.post('/uploadPhoto/:id', upload.single('displayPhoto'), uploadBranchPhoto);
+router.post('/uploadPhoto/:id', authenticate, authorize(['admin', 'branch']), upload.single('displayPhoto'), uploadBranchPhoto);
 
 export default router;
 

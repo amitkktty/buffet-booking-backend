@@ -1,16 +1,26 @@
 import UserModel from "../models/userRegister.js";
 import Branch from "../models/Branch.js";
-import { verifyCode, sendVerificationCode } from "../services/verficationService.js";
+import {
+  verifyCode,
+  sendVerificationCode,
+} from "../services/verficationService.js";
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 
-
+const setCookies = (res, token) => {
+  res.cookie("token", token, {
+    // 2d
+    maxAge: 2 * 24 * 60 * 60 * 1000,
+  });
+};
 // user registration
 export const registerUser = async (req, res) => {
   try {
-    const { name, phone, password} = req.body;
+    const { name, phone, password } = req.body;
 
     const existingUser = await UserModel.findOne({ phone });
-    if (existingUser) return res.status(400).json({ message: "Phone already registered"});
+    if (existingUser)
+      return res.status(400).json({ message: "Phone already registered" });
 
     // If user didn't provide password, generate a random one
     let plainPassword = password;
@@ -21,20 +31,32 @@ export const registerUser = async (req, res) => {
     const newUser = new UserModel({
       name,
       phone,
-    
       password: hashedPassword,
     });
     await newUser.save();
-   res.status(201).json({ message: "User registered successfully", user: newUser, generatedPassword: password ? undefined : plainPassword });
 
+    const payload = {
+      id: newUser.id,
+      role: newUser.role || "user",
+    };
+    const token = jwt.sign(payload, process.env.SECRET_KEY, {
+      expiresIn: "2d",
+    });
+    setCookies(res, token);
+    res.status(201).json({
+      message: "User registered successfully",
+      user: newUser,
+      generatedPassword: password ? undefined : plainPassword,
+    });
   } catch (error) {
-    res.status(500).json({message: "User Not Registered", error: error.message});
+    res
+      .status(500)
+      .json({ message: "User Not Registered", error: error.message });
   }
 };
 
-
 // login user
-export const loginUser = async (req, res) => { 
+export const loginUser = async (req, res) => {
   const { phone, password } = req.body;
 
   try {
@@ -43,9 +65,24 @@ export const loginUser = async (req, res) => {
     if (user) {
       const isMatch = await bcrypt.compare(password, user.password);
       if (isMatch) {
+        const payload = {
+          id: user.id,
+          role: user.role || "user",
+        };
+        const token = jwt.sign(payload, process.env.SECRET_KEY, {
+          expiresIn: "2d",
+        });
+        setCookies(res, token);
+
         return res.status(200).json({
           message: "User login successful",
-          data: user,
+
+          data: {
+            id: user.id,
+            name: user.name,
+            phone: user.phone,
+            role: user.role,
+          },
         });
       } else {
         return res.status(401).json({ message: "Incorrect password" });
@@ -56,14 +93,23 @@ export const loginUser = async (req, res) => {
     if (branch) {
       const isMatch = await bcrypt.compare(password, branch.password);
       if (isMatch) {
+        const payload = {
+          id: branch.branchUUID,
+          role: branch.role || "branch",
+        };
+        const token = jwt.sign(payload, process.env.SECRET_KEY, {
+          expiresIn: "2d",
+        });
+        setCookies(res, token);
+
         return res.status(200).json({
           message: "Branch login successful",
           data: {
-          id: branch.branchUUID,
-          name: branch.name,
-          phone:branch.contact,
-          role: branch.role || "branch"
-          }
+            id: branch.branchUUID,
+            name: branch.name,
+            phone: branch.contact,
+            role: branch.role,
+          },
         });
       } else {
         return res.status(401).json({ message: "Incorrect password" });
@@ -72,19 +118,20 @@ export const loginUser = async (req, res) => {
     return res.status(404).json({ message: "User or Branch not found" });
   } catch (error) {
     console.error("Login error:", error);
-    return res.status(500).json({ message: "Server error", error: error.message });
+    return res
+      .status(500)
+      .json({ message: "Server error", error: error.message });
   }
 };
 
-
-// forgot password 
+// forgot password
 export const forgotPassword = async (req, res) => {
   const { phone, step, code, newPassword } = req.body;
 
   try {
     if (step === "send") {
       const sentCode = await sendVerificationCode(phone);
-      return res.json({ message: "Code sent"});
+      return res.json({ message: "Code sent" });
     }
 
     if (step === "reset") {
@@ -98,7 +145,6 @@ export const forgotPassword = async (req, res) => {
   }
 };
 
-
 // update user
 export const updateUser = async (req, res) => {
   try {
@@ -107,39 +153,47 @@ export const updateUser = async (req, res) => {
     if (updatedData.password) {
       updatedData.password = await bcrypt.hash(updatedData.password, 10);
     }
-    const updatedUser = await UserModel.findOneAndUpdate({id}, updatedData, { new: true });
+    const updatedUser = await UserModel.findOneAndUpdate({ id }, updatedData, {
+      new: true,
+    });
     res.json({ message: "User updated", user: updatedUser });
   } catch (error) {
-    res.status(500).json({message: "Updation Failed", error: error.message });
+    res.status(500).json({ message: "Updation Failed", error: error.message });
   }
 };
 
-
-
 // CRUD - delete user
-export const deleteUser = async(req, res) => {
+export const deleteUser = async (req, res) => {
   const { id } = req.params;
   try {
     const userDelete = await UserModel.findOneAndDelete({ id });
-    if (!userDelete)
-    {
-      return res.status(404).json({message: "User Not Found" });
+    if (!userDelete) {
+      return res.status(404).json({ message: "User Not Found" });
     }
-    res.status(200).json({message: "User Delete Successfully"});
+    res.status(200).json({ message: "User Delete Successfully" });
   } catch (error) {
-    res.status(500).json({message: "Unable to delete User", error: error.message }); 
+    res
+      .status(500)
+      .json({ message: "Unable to delete User", error: error.message });
   }
-}
+};
 
 // CRUD - get all user
 export const getAllUser = async (req, res) => {
-  const { page = 1, limit = 10, search = "", year, startDate, endDate } = req.query;
+  const {
+    page = 1,
+    limit = 10,
+    search = "",
+    year,
+    startDate,
+    endDate,
+  } = req.query;
 
   const pageNum = parseInt(page);
   const limitNum = parseInt(limit);
 
   let filter = {
-    role: 'user',
+    role: "user",
   };
 
   let isFilterApplied = false;
@@ -178,7 +232,7 @@ export const getAllUser = async (req, res) => {
     const totalUsers = await UserModel.countDocuments(filter);
 
     const minMax = await UserModel.aggregate([
-      { $match: { role: 'user' } },
+      { $match: { role: "user" } },
       {
         $group: {
           _id: null,
@@ -204,7 +258,6 @@ export const getAllUser = async (req, res) => {
       minYear,
       maxYear,
     });
-
   } catch (error) {
     console.error("Error fetching users:", error);
     res.status(500).json({
@@ -214,20 +267,20 @@ export const getAllUser = async (req, res) => {
   }
 };
 
-
 // CRUD - get all user by id
 export const getAllUserById = async (req, res) => {
   const { id } = req.params;
   try {
     const allUser = await UserModel.findOne({ id });
-    if(!allUser)
-    {
-      return res.status(404).json({message: "Unable get User By ID"  });
+    if (!allUser) {
+      return res.status(404).json({ message: "Unable get User By ID" });
     }
-    res.status(200).json({message: "User Fetched Successfully By ID" , data: allUser});
-    
+    res
+      .status(200)
+      .json({ message: "User Fetched Successfully By ID", data: allUser });
   } catch (error) {
-    res.status(500).json({message: "Unable to Fetch User By ID", error: error.message });
-    
+    res
+      .status(500)
+      .json({ message: "Unable to Fetch User By ID", error: error.message });
   }
-}
+};
