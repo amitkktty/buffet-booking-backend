@@ -20,6 +20,7 @@ export const getprofile = async (req, res) => {
     let user = await UserModel.findOne({ id });
     if (user) {
       res.status(200).json({
+        message: "User Profile details",
         data: {
           id: user.id,
           name: user.name,
@@ -38,10 +39,11 @@ export const getprofile = async (req, res) => {
       });
     }
 
-    let branch = await Branch.findOne({ branchUUID:id });
-    console.log("branch",branch)
+    let branch = await Branch.findOne({ branchUUID: id });
+    console.log("branch", branch);
     if (branch) {
       res.status(200).json({
+        message: "Branch Profile details",
         data: {
           id: branch.branchUUID,
           name: branch.name,
@@ -63,7 +65,7 @@ export const getprofile = async (req, res) => {
       });
     }
 
-     res.status(404).json({ message: "Profile not found" });
+    res.status(404).json({ message: "Profile not found"});
   } catch (error) {
     res.status(500).json({ message: "Server error" });
   }
