@@ -38,7 +38,8 @@ export const getprofile = async (req, res) => {
       });
     }
 
-    let branch = await Branch.findOne({ branchUUId:id });
+    let branch = await Branch.findOne({ branchUUID:id });
+    console.log("branch",branch)
     if (branch) {
       res.status(200).json({
         data: {
@@ -58,7 +59,6 @@ export const getprofile = async (req, res) => {
           isActive: branch.isActive,
           createdAt: branch.createdAt,
           updatedAt: branch.updatedAt,
-
         },
       });
     }
