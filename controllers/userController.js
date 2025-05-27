@@ -23,6 +23,7 @@ export const getprofile = async (req, res) => {
         message: "User Profile details",
         data: {
           id: user.id,
+          photo: user.photo,
           name: user.name,
           phone: user.phone,
           email: user.email,
@@ -62,9 +63,9 @@ export const getprofile = async (req, res) => {
           updatedAt: branch.updatedAt,
         },
       });
-    }         
+    }
 
-    res.status(404).json({ message: "Profile not found"});
+    res.status(404).json({ message: "Profile not found" });
   } catch (error) {
     res.status(500).json({ message: "Server error" });
   }
@@ -207,10 +208,15 @@ export const updateUser = async (req, res) => {
   try {
     const { id } = req.params;
     const updatedData = req.body;
-    if (updatedData.password) {
-      updatedData.password = await bcrypt.hash(updatedData.password, 10);
+    const photo = req.file ? `/uploads/${req.file.filename}` : "";
+    const saveToData = {
+      ...updatedData,
+      photo: photo,
+    };
+    if (saveToData.password) {
+      saveToData.password = await bcrypt.hash(saveToData.password, 10);
     }
-    const updatedUser = await UserModel.findOneAndUpdate({ id }, updatedData, {
+    const updatedUser = await UserModel.findOneAndUpdate({ id }, saveToData, {
       new: true,
     });
     res.json({ message: "User updated", user: updatedUser });

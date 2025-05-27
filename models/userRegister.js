@@ -7,7 +7,10 @@ const userModelSchema = new mongoose.Schema(
       type: String,
       default: () => `SU-${uuidv4()}`,
     },
-
+    photo: {
+      type: String,
+      default: ""
+    },
     name: {
       type: String,
       required: true,
