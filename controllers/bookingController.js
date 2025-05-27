@@ -21,7 +21,7 @@ export const partialBooking = async (req, res) => {
         name,
         phone,
         email,
-        userId: user.id,
+        userId: user.id,         
       });
 
       await booking.save();
@@ -377,33 +377,49 @@ export const getBookingsByBranch = async (req, res) => {
 export const bookingConfirmation = async (req, res) => {
   try {
     const { id } = req.params;
-    const { bookingStatus = "", transferBranchId = "" } = req.body || {};
+    const { bookingStatus = "", transferBranchId = "", transferSlotId = "" } = req.body || {};
+
     const booking = await Booking.findOne({ id });
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
+
     if (bookingStatus) {
-      // transferbranchId - who is tranfering the branch
       if (transferBranchId) {
         booking.transferBranchId = booking.branchUUID;
         booking.branchUUID = transferBranchId;
-      }
+
+        if (transferSlotId) {
+          booking.transferSlotId = booking.slotUUID;
+          booking.slotUUID = transferSlotId;
+        }
+      } 
+
       booking.bookingStatus = bookingStatus;
     } else {
       booking.bookingStatus = "confirmed";
     }
+
     await booking.save();
+
     res.status(200).json({
       message: `${
-        transferBranchId ? "Tranfered to " + transferBranchId : "Booking"
+        transferBranchId ? "Transferred to " + transferBranchId : "Booking"
       } ${bookingStatus ? bookingStatus : "Confirmed"}`,
+      updatedBooking: {
+        id: booking.id,
+        status: booking.bookingStatus,
+        branchUUID: booking.branchUUID,
+        slotUUID: booking.slotUUID,
+        transferBranchId: booking.transferBranchId || null,
+        transferSlotId : booking.transferSlotId || null,
+      }
     });
   } catch (error) {
-    res
-      .status(500)
-      .json({ message: "Booking Confirmation Failed", error: error.message });
+    res.status(500).json({ message: "Booking Confirmation Failed", error: error.message });
   }
 };
+
 
 // Payments
 export const createPayment = async(req, res)=>
@@ -597,3 +613,5 @@ export const addDuePaymentByBookingId = async (req, res) => {
     });
   }
 };
+
+

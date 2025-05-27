@@ -63,7 +63,7 @@ export const getprofile = async (req, res) => {
           updatedAt: branch.updatedAt,
         },
       });
-    }
+    }         
 
     res.status(404).json({ message: "Profile not found"});
   } catch (error) {
