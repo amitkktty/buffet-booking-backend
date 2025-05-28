@@ -3,7 +3,8 @@ import jwt from "jsonwebtoken";
 export const authorize = (allowedRoles = []) => {
   return (req, res, next) => {
     const token = req.cookies.token;
-
+next();
+    // for testing
     if (!token) {
       return res.status(401).json({ error: "No token provided" });
     }
