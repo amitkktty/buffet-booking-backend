@@ -1,4 +1,4 @@
-import mongoose from "mongoose"; 
+import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
 
 const slotSchema = new mongoose.Schema(
@@ -14,15 +14,19 @@ const slotSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-     slotTime: {
+    slotTime: {
       type: String,
       required: true,
       validate: {
         validator: function (v) {
-          return /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/.test(v);
+          return /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/.test(
+            v
+          );
         },
-        message: (props) => `${props.value} is not a valid slotTime! Use format HH:mm-HH:mm`,
-      }},
+        message: (props) =>
+          `${props.value} is not a valid slotTime! Use format HH:mm-HH:mm`,
+      },
+    },
     durationMinutes: {
       type: Number,
       default: 60,
@@ -34,11 +38,18 @@ const slotSchema = new mongoose.Schema(
     availableTables: {
       type: Number,
       required: true,
-     
     },
     isActive: {
       type: Boolean,
       default: true,
+    },
+    totalOnlineBookings: {
+      type: Number,
+      default: 0,
+    },
+    totalOfflineBookings: {
+      type: Number,
+      default: 0,
     },
   },
   { timestamps: true }
@@ -47,13 +58,25 @@ const slotSchema = new mongoose.Schema(
 // Prevent duplicate slots for the same branch/time
 slotSchema.index({ branchUUID: 1, slotTime: 1 }, { unique: true });
 
-function validateAvailableVsTotal(next) {
+function validateAndUpdateStatus(next) {
   const update = this.getUpdate();
-  const data = update.$set || update;
+  const data = update?.$set || update;
 
   const total = data.totalTables;
+  const online = data.totalOnlineBookings;
+  const offline = data.totalOfflineBookings;
   const available = data.availableTables;
 
+  // Check if we can auto-update isActive
+  if (
+    typeof total === "number" &&
+    typeof online === "number" &&
+    typeof offline === "number"
+  ) {
+    data.isActive = online + offline >= total ? false : true;
+  }
+
+  // Check available vs total
   if (typeof total === "number" && typeof available === "number") {
     if (available > total) {
       return next(new Error("Available tables cannot exceed total tables"));
@@ -77,14 +100,26 @@ function validateAvailableVsTotal(next) {
   next();
 }
 
-slotSchema.pre("findOneAndUpdate", validateAvailableVsTotal);
-slotSchema.pre("updateOne", validateAvailableVsTotal);
-slotSchema.pre("updateMany", validateAvailableVsTotal);
-slotSchema.pre("update", validateAvailableVsTotal);
+slotSchema.pre("findOneAndUpdate", validateAndUpdateStatus);
+slotSchema.pre("updateOne", validateAndUpdateStatus);
+slotSchema.pre("updateMany", validateAndUpdateStatus);
+slotSchema.pre("update", validateAndUpdateStatus);
+
 slotSchema.pre("save", function (next) {
   if (this.availableTables > this.totalTables) {
     return next(new Error("Available tables cannot exceed total tables"));
   }
+
+  // Auto mark inactive based on total bookings
+  if (
+    this.totalOnlineBookings + this.totalOfflineBookings >=
+    this.totalTables
+  ) {
+    this.isActive = false;
+  } else { 
+    this.isActive = true; // Optional
+  }
+
   next();
 });
 
