@@ -14,12 +14,12 @@ const upload = (prefix = "file") => {
   try {
     if (!fs.existsSync(uploadDir)) {
       fs.mkdirSync(uploadDir, { recursive: true });
-      console.log(`✅ Created uploads folder at: ${uploadDir}`);
+      console.log(` Created uploads folder at: ${uploadDir}`);
     } else {
-      console.log(`ℹ️ Upload folder exists: ${uploadDir}`);
+      console.log(` Upload folder exists: ${uploadDir}`);
     }
   } catch (err) {
-    console.error("❌ Failed to create uploads folder:", err);
+    console.error(" Failed to create uploads folder:", err);
   }
 
   const storage = multer.diskStorage({
