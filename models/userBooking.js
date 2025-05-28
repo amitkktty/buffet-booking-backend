@@ -75,6 +75,10 @@ const bookingSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
     },
+    remark : {
+      type: String,
+      default: "",
+    },
     isOnline: {
       type: Boolean,
       default: true,
