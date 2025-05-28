@@ -9,11 +9,12 @@ import jwt from "jsonwebtoken";
 
 const setCookies = (res, token) => {
   res.cookie("token", token, {
-    httpOnly: true,
-    secure: false, 
-    sameSite: 'None',
-    maxAge: 2 * 24 * 60 * 60 * 1000,
-  });
+  httpOnly: true,
+  secure: false,             // Allowed for HTTP/localhost
+  sameSite: 'Lax',           // Use Lax for development
+  maxAge: 2 * 24 * 60 * 60 * 1000,
+});
+
 };
 
 export const getprofile = async (req, res) => {
