@@ -32,16 +32,16 @@ const corsOptions = {
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
-      callback(new Error("Not allowed by CORS"));
+      console.warn(`Blocked CORS request from origin: ${origin}`);
+      callback(null, false); // Prevent crash
     }
   },
   credentials: true,
 };
 
 app.use(cors(corsOptions));
+// app.options('*', cors(corsOptions));
 
-// Preflight handling
-app.options("*", cors(corsOptions));
 
 app.use(express.json());
 app.use(cookieParser());

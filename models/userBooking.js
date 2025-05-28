@@ -67,13 +67,14 @@ const bookingSchema = new mongoose.Schema(
       type: Date,
       default: "",
     },
-    timeSlot: {
-      type: String,
-      default: "",
-    },
+   
     bookDate: {
       type: Date,
       default: Date.now,
+    },
+    remark : {
+      type: String,
+      default: "",
     },
     isOnline: {
       type: Boolean,

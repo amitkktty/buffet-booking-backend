@@ -10,11 +10,12 @@ import jwt from "jsonwebtoken";
 const setCookies = (res, token) => {
   res.cookie("token", token, {
     httpOnly: true,
-    secure: true,
-    sameSite: "None",
+    secure: process.env.NODE_ENV === "production", // only true on live
+    sameSite: process.env.NODE_ENV === "production" ? "None" : "Lax",
     maxAge: 2 * 24 * 60 * 60 * 1000,
   });
 };
+
 
 export const getprofile = async (req, res) => {
   const { id } = req.params;
