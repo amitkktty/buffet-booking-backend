@@ -13,17 +13,18 @@ import {
     createPayment
 } from "../controllers/bookingController.js";
 import { authenticate } from "../middleware/authenticate.js";
+import { authorize } from "../middleware/authorize.js";
 const router = express.Router();
 
 router.post('/partial', authenticate, partialBooking);
 router.post('/otp', authenticate, sendOrVerifyOtp)
 router.post('/create', authenticate, createBooking);
-router.get('/', authenticate, getAllBooking);
+router.get('/', authenticate,  getAllBooking);
 router.get('/:id', authenticate, getBookingById);
-router.get('/:id', authenticate, getBookingsByBranch);
-router.delete('/:id',authenticate, deleteBooking);
-router.put('/update/:id', authenticate, updateBooking);
-router.post('/confirm/:id', authenticate, bookingConfirmation);
+router.get('/branch-booking/:id', authenticate, authorize(["admin", "branch"]), getBookingsByBranch);
+router.delete('/:id',authenticate, authorize(["admin", "branch"]), deleteBooking);
+router.put('/update/:id', authenticate, authorize(["admin", "branch"]), updateBooking);
+router.post('/confirm/:id', authenticate,authorize(["admin", "branch"]), bookingConfirmation);
 router.post('/payment/create/:bookingId', createPayment);
 router.post('/payments/:bookingId', authenticate, addDuePaymentByBookingId);
 
