@@ -12,22 +12,14 @@ import { authorize } from "../middleware/authorize.js";
 
 const router = express.Router();
 
-// Get all slots for a branch (optional date range filtering)
+// ✅ Static branch-based routes FIRST
 router.get("/branch/:branchUUID", authenticate, getSlotsByBranch);
-
-// Get a specific slot by slotUUID (branchUUID in query for safety)
-router.get("/:slotUUID", authenticate, authorize(['admin', 'branch']), getSlotById);
-
-// Create a new slot
-router.post("/:branchUUID",authenticate, authorize(['admin', 'branch']), createSlot);
-
-// Update a single slot by slotUUID
-router.patch("/:slotUUID", authenticate, authorize(['admin', 'branch']), updateSlot);
-
-// Bulk update slots for a branch
 router.patch("/branch/:branchUUID", authenticate, authorize(['admin', 'branch']), bulkUpdateSlots);
+router.post("/:branchUUID", authenticate, authorize(['admin', 'branch']), createSlot);
 
-// Delete a slot
+// ✅ Dynamic slotUUID-based routes LAST
+router.get("/:slotUUID", authenticate, authorize(['admin', 'branch']), getSlotById);
+router.patch("/:slotUUID", authenticate, authorize(['admin', 'branch']), updateSlot);
 router.delete("/:slotUUID", authenticate, authorize(['admin', 'branch']), deleteSlot);
 
 export default router;

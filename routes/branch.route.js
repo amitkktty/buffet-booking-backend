@@ -9,9 +9,7 @@ import {
   updateBranchAllDetails,
 } from "../controllers/branchController.js"; 
 
-import upload from"../middleware/upload.js"
-
-// import { authorize } from "../middleware/auth.js";
+import upload from "../middleware/upload.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorize } from "../middleware/authorize.js";
 
@@ -24,20 +22,16 @@ router.post("/", authenticate, authorize(['admin']), branchPhotoUpload.single('d
 // Anyone logged in can view branches
 router.get("/", authenticate, authorize(['admin']), getBranches);
 
-//to get only name and contact of branches
+// ✅ More specific routes BEFORE dynamic ones
 router.get("/basic-info", authenticate, getAllBranchesBasicInfo);
-
-// Get a branch by UUID
-router.get("/:branchUUID", authorize(['admin', 'branch']), getBranchByUUID); // Fetch branch by UUID
-
-router.put("/:branchUUID", authenticate, authorize(['admin']), branchPhotoUpload.single('displayPhoto'), updateBranchAllDetails);
-
-router.delete( "/:branchUUID", authenticate, authorize(['admin']),
-  // Only admin should be allowed to delete
-  deleteBranch
-);
 
 router.post('/uploadPhoto/:branchUUID', authenticate, authorize(['admin', 'branch']), branchPhotoUpload.single('displayPhoto'), uploadBranchPhoto);
 
-export default router;
+router.put("/:branchUUID", authenticate, authorize(['admin']), branchPhotoUpload.single('displayPhoto'), updateBranchAllDetails);
 
+router.delete("/:branchUUID", authenticate, authorize(['admin']), deleteBranch);
+
+// Place LAST: dynamic route
+router.get("/:branchUUID", authorize(["user",'admin', 'branch']), getBranchByUUID);
+
+export default router;

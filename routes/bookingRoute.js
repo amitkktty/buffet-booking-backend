@@ -20,8 +20,8 @@ router.post('/partial', authenticate, partialBooking);
 router.post('/otp', authenticate, sendOrVerifyOtp)
 router.post('/create', authenticate, createBooking);
 router.get('/', authenticate,  getAllBooking);
-router.get('/:id', authenticate, getBookingById);
 router.get('/branch-booking/:id', authenticate, authorize(["admin", "branch"]), getBookingsByBranch);
+router.get('/:id', authenticate, getBookingById);
 router.delete('/:id',authenticate, authorize(["admin", "branch"]), deleteBooking);
 router.put('/update/:id', authenticate, authorize(["admin", "branch"]), updateBooking);
 router.post('/confirm/:id', authenticate,authorize(["admin", "branch"]), bookingConfirmation);
