@@ -126,11 +126,13 @@ const mostPopularbranch = mostPopularbranchData[0]?._id ?? null;
 
     res.status(200).json({
         message: "Data for dashboard fetched successfully",
+        data : {
         totalBookings,
         totalGuests,
         mostPopularbranch,
         mostPopularSlot,
         mostPopularBuffet
+        } 
     })
     
         
