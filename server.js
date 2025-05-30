@@ -17,6 +17,7 @@ import userRoute from './routes/userRoutes.js';
 import branchSecretRoutes from './routes/branchSecret.route.js';
 import slotRoutes from './routes/slot.route.js';
 import dashboardRoute from './routes/dashboardRoutes.js'
+import { initSocket } from "./middleware/sockets.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
