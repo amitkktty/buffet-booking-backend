@@ -412,23 +412,29 @@ export const getBookingsByBranch = async (req, res) => {
       .json({ message: "Error fetching bookings", error: error.message });
   }
 };
-
 // for booking confirmation
 export const bookingConfirmation = async (req, res) => {
   try {
     const { id } = req.params;
-    const {
-      bookingStatus = "",
-      transferBranchId = "",
-      transferSlotId = "",
-    } = req.body || {};
+    const { bookingStatus = "", transferBranchId = "", transferSlotId = "" } = req.body || {};
 
     const booking = await Booking.findOne({ id });
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
 
-    if (bookingStatus) {
+    // Validate remark for specific actions
+    if (
+      (bookingStatus === "transfer requested" ||
+        bookingStatus === "rejected") &&
+      !remark.trim()
+    ) {
+      return res.status(400).json({
+        message: `Remark is required when booking is ${bookingStatus}`,
+      });
+    }
+
+    if (bookingStatus === "transfer requested") {
       if (transferBranchId) {
         booking.transferBranchId = booking.branchUUID;
         booking.branchUUID = transferBranchId;
@@ -437,9 +443,12 @@ export const bookingConfirmation = async (req, res) => {
           booking.transferSlotId = booking.slotUUID;
           booking.slotUUID = transferSlotId;
         }
-      }
+      } 
 
-      booking.bookingStatus = bookingStatus;
+      booking.bookingStatus = "transfer requested";
+    } else if (bookingStatus === "rejected") {
+      booking.bookingStatus = "rejected";
+      booking.remark = remark;
     } else {
       booking.bookingStatus = "confirmed";
     }
@@ -447,17 +456,20 @@ export const bookingConfirmation = async (req, res) => {
     await booking.save();
 
     res.status(200).json({
-      message: `${
-        transferBranchId ? "Transferred to " + transferBranchId : "Booking"
-      } ${bookingStatus ? bookingStatus : "Confirmed"}`,
+      message:
+        bookingStatus === "rejected"
+          ? `Booking Rejected. Reason: ${remark}`
+          : bookingStatus === "transfer requested"
+          ? `Booking Transferred to ${transferBranchId}. Reason: ${remark}`
+          : "Booking Confirmed",
       updatedBooking: {
         id: booking.id,
         status: booking.bookingStatus,
         branchUUID: booking.branchUUID,
         slotUUID: booking.slotUUID,
         transferBranchId: booking.transferBranchId || null,
-        transferSlotId: booking.transferSlotId || null,
-      },
+        transferSlotId : booking.transferSlotId || null,
+      }
     });
   } catch (error) {
     res
@@ -480,11 +492,11 @@ export const createPayment = async (req, res) => {
       amount,
       paidAmount,
       bookingId,
+      isOnline:false
     });
-    await paymentDetails.save();
-    res
-      .status(201)
-      .json({ message: "Payment successfull", data: paymentDetails });
+    await paymentDetails.save()
+    res.status(201).json({message: "Payment successfull",data: paymentDetails});
+    
   } catch (error) {
     res.status(500).json({ message: "Payment failed", error: error.message });
   }

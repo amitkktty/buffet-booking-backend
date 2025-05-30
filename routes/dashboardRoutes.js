@@ -4,4 +4,6 @@ import { authenticate } from "../middleware/authenticate.js";
 
 const router = express.Router();
 
-router.post('/dashboard', authenticate, dashboard);
+router.get('/dashboard', authenticate, dashboard);
+
+export default router;
