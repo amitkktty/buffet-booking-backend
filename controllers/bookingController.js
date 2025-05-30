@@ -7,6 +7,12 @@ import {
   verifyCode,
 } from "../services/verficationService.js";
 import paymentHistory from "../models/paymentHistory.js";
+import {
+  adminSockets,
+  branchSockets,
+  getIO,
+  userSockets,
+} from "../middleware/sockets.js";
 
 // partial booking
 export const partialBooking = async (req, res) => {
@@ -21,7 +27,7 @@ export const partialBooking = async (req, res) => {
         name,
         phone,
         email,
-        userId: user.id,         
+        userId: user.id,
       });
 
       await booking.save();
@@ -317,7 +323,6 @@ export const getBookingById = async (req, res) => {
   }
 };
 
-
 // delete booking by ID
 export const deleteBooking = async (req, res) => {
   const { id } = req.params;
@@ -343,9 +348,44 @@ export const updateBooking = async (req, res) => {
     const booking = await Booking.findOneAndUpdate({ id }, updateData, {
       new: true,
     });
+
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
+
+    // Get Socket.IO instance
+    const io = getIO();
+
+    // Prepare notification message
+    const notification = {
+      message: `Booking ${booking.id} has been updated.`,
+      booking,
+    };
+
+    // Notify user if connected
+    const userSocketId = userSockets.get(booking.userId);
+    console.log("Sockets1",userSockets)
+    if (userSocketId) {
+      console.log("notificationUser", notification);
+      io.to(userSocketId).emit("bookingUpdated", notification);
+    }
+
+    // Notify branch if connected
+    const branchSocketId = branchSockets.get(booking.branchUUID);
+    console.log("Sockets2",branchSockets)
+    if (branchSocketId) {
+      console.log("notificationBranch", notification);
+
+      io.to(branchSocketId).emit("bookingUpdated", notification);
+    }
+
+    // Notify all connected admins
+    adminSockets.forEach((adminSocketId) => {
+      console.log("notificationAdmin", notification);
+
+      io.to(adminSocketId).emit("bookingUpdated", notification);
+    });
+
     res
       .status(200)
       .json({ message: "Booking updated successfully", data: booking });
@@ -377,7 +417,11 @@ export const getBookingsByBranch = async (req, res) => {
 export const bookingConfirmation = async (req, res) => {
   try {
     const { id } = req.params;
-    const { bookingStatus = "", transferBranchId = "", transferSlotId = "" } = req.body || {};
+    const {
+      bookingStatus = "",
+      transferBranchId = "",
+      transferSlotId = "",
+    } = req.body || {};
 
     const booking = await Booking.findOne({ id });
     if (!booking) {
@@ -393,7 +437,7 @@ export const bookingConfirmation = async (req, res) => {
           booking.transferSlotId = booking.slotUUID;
           booking.slotUUID = transferSlotId;
         }
-      } 
+      }
 
       booking.bookingStatus = bookingStatus;
     } else {
@@ -412,42 +456,39 @@ export const bookingConfirmation = async (req, res) => {
         branchUUID: booking.branchUUID,
         slotUUID: booking.slotUUID,
         transferBranchId: booking.transferBranchId || null,
-        transferSlotId : booking.transferSlotId || null,
-      }
+        transferSlotId: booking.transferSlotId || null,
+      },
     });
   } catch (error) {
-    res.status(500).json({ message: "Booking Confirmation Failed", error: error.message });
+    res
+      .status(500)
+      .json({ message: "Booking Confirmation Failed", error: error.message });
   }
 };
 
-
 // Payments
-export const createPayment = async(req, res)=>
-{
-  const {bookingId} = req.params;
-  const { userId, branchUUID, amount, paidAmount} = req.body;
+export const createPayment = async (req, res) => {
+  const { bookingId } = req.params;
+  const { userId, branchUUID, amount, paidAmount } = req.body;
   try {
-    if (!userId || !branchUUID || !amount || !paidAmount)
-    {
-      return res.status(404).json({message: "All fields are required"});
+    if (!userId || !branchUUID || !amount || !paidAmount) {
+      return res.status(404).json({ message: "All fields are required" });
     }
-    const paymentDetails = new paymentHistory ({
-      userId, 
-      branchUUID, 
-      amount, 
+    const paymentDetails = new paymentHistory({
+      userId,
+      branchUUID,
+      amount,
       paidAmount,
       bookingId,
     });
-    await paymentDetails.save()
-    res.status(201).json({message: "Payment successfull",data: paymentDetails});
-    
+    await paymentDetails.save();
+    res
+      .status(201)
+      .json({ message: "Payment successfull", data: paymentDetails });
   } catch (error) {
-    res.status(500).json({message: "Payment failed", error: error.message});
-    
+    res.status(500).json({ message: "Payment failed", error: error.message });
   }
-
-}
-
+};
 
 export const getAllPayment = async (req, res) => {
   const {
@@ -466,7 +507,6 @@ export const getAllPayment = async (req, res) => {
   const filter = {};
   let isFilterApplied = false;
 
-  
   if (startDate && endDate) {
     const start = new Date(`${startDate} 00:00:00`);
     const end = new Date(`${endDate} 23:59:59`);
@@ -580,7 +620,7 @@ export const addDuePaymentByBookingId = async (req, res) => {
     );
     const status = newDueAmount === 0 ? "success" : "failed";
     if (newDueAmount <= 0) {
-     return res.status(404).json({
+      return res.status(404).json({
         success: true,
         message: "Due Amount Not Available in this booking",
         payment: latestPayment,
@@ -613,5 +653,3 @@ export const addDuePaymentByBookingId = async (req, res) => {
     });
   }
 };
-
-
