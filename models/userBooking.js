@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
-import PaymentHistory from "../models/paymentHistory.js";
+
 
 const bookingSchema = new mongoose.Schema(
   {
@@ -95,29 +95,29 @@ const bookingSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-bookingSchema.pre("save", function (next) {
-  const requiredFields = [
-    this.name,
-    this.phone,
-    // this.email,
-    // this.bookingPurpose,
-    this.bookingDate,
-    this.adult,
-    this.timeSlot,
-    this.branchUUID,
-    this.userId,
-    this.payments[0],
-  ];
+// bookingSchema.pre("save", function (next) {
+//   const requiredFields = [
+//     this.name,
+//     this.phone,
+//     // this.email,
+//     // this.bookingPurpose,
+//     this.bookingDate,
+//     this.adult,
+//     this.timeSlot,
+//     this.branchUUID,
+//     this.userId,
+//     this.payments[0],
+//   ];
 
-  const allFilled = requiredFields.every((field) => {
-    if (typeof field === "string") {
-      return field.trim() !== "";
-    }
-    return field !== null && field !== undefined;
-  });
+//   const allFilled = requiredFields.every((field) => {
+//     if (typeof field === "string") {
+//       return field.trim() !== "";
+//     }
+//     return field !== null && field !== undefined;
+//   });
 
-  this.isInfoCompleted = allFilled;
-  next();
-});
+//   this.isInfoCompleted = allFilled;
+//   next();
+// });
 
 export default mongoose.model("Booking", bookingSchema);

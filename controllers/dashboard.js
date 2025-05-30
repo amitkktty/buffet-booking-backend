@@ -1,7 +1,10 @@
 import Booking from "../models/userBooking.js";
+import UserModel from "../models/userRegister.js";
 
 export const dashboard = async(req, res) => {
-   const { startDate, endDate} = req.query
+   const { startDate, endDate} = req.query;
+   const { id } = req.params;
+
     try {
         let filter = {
           isInfoCompleted: true,
@@ -121,8 +124,24 @@ const mostPopularbranch = mostPopularbranchData[0]?._id ?? null;
     });
 
     const mostPopularBuffet = weekendGuests > weekdayGuests
-      ? "Weekend Buffet (Sat-Sun)"
-      : "Weekday Buffet (Mon-Fri)";
+      ? "Sat-Sun"
+      : "Mon-Fri";
+
+
+// const user = await UserModel.findone({ id });
+// if(!user)
+// {
+//   res.status(404).json({message: "User not found"});
+// }
+// const totalBookingByUser = await Booking.findone(id: booking.userId);
+// if(!totalBookingByUser)
+// {
+//   res.status(404).json({message: "booking not find"});
+
+// }
+
+
+
 
     res.status(200).json({
         message: "Data for dashboard fetched successfully",
