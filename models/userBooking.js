@@ -95,6 +95,11 @@ const bookingSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+
+export default mongoose.model("Booking", bookingSchema);
+
+
+
 // bookingSchema.pre("save", function (next) {
 //   const requiredFields = [
 //     this.name,
@@ -119,5 +124,3 @@ const bookingSchema = new mongoose.Schema(
 //   this.isInfoCompleted = allFilled;
 //   next();
 // });
-
-export default mongoose.model("Booking", bookingSchema);

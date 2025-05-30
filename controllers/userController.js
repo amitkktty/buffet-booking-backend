@@ -9,70 +9,13 @@ import jwt from "jsonwebtoken";
 
 const setCookies = (res, token) => {
   res.cookie("token", token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production", // only true on live
-    sameSite: process.env.NODE_ENV === "production" ? "None" : "Lax",
-    maxAge: 2 * 24 * 60 * 60 * 1000,
+   httpOnly: true,                      
+    secure: true,                      
+    sameSite: "None",                    
+    maxAge: 2 * 24 * 60 * 60 * 1000, 
   });
 };
 
-
-export const getprofile = async (req, res) => {
-  const { id } = req.params;
-  try {
-    let user = await UserModel.findOne({ id });
-    if (user) {
-      res.status(200).json({
-        message: "User Profile details",
-        data: {
-          id: user.id,
-          photo: user.photo,
-          name: user.name,
-          phone: user.phone,
-          email: user.email,
-          address: user.address,
-          state: user.state,
-          city: user.district,
-          pin: user.pin,
-          role: user.role,
-          isVerified: user.isVerified,
-          createdAt: user.createdAt,
-          updatedAt: user.updatedAt,
-        },
-      });
-    }
-
-    let branch = await Branch.findOne({ branchUUID: id });
-    console.log("branch", branch);
-    if (branch) {
-      res.status(200).json({
-        message: "Branch Profile details",
-        data: {
-          id: branch.branchUUID,
-          name: branch.name,
-          authorizedPerson: branch.authorizedPerson,
-          address: branch.address,
-          locality: branch.locality,
-          city: branch.city,
-          state: branch.state,
-          pin: branch.pin,
-          phone: branch.contact,
-          email: branch.email,
-          role: branch.role,
-          photo: branch.displayPhoto,
-          mapLink: branch.mapLink,
-          isActive: branch.isActive,
-          createdAt: branch.createdAt,
-          updatedAt: branch.updatedAt,
-        },
-      });
-    }
-
-    res.status(404).json({ message: "Profile not found" });
-  } catch (error) {
-    res.status(500).json({ message: "Server error" });
-  }
-};
 
 // user registration
 export const registerUser = async (req, res) => {
@@ -182,6 +125,63 @@ export const loginUser = async (req, res) => {
     return res
       .status(500)
       .json({ message: "Server error", error: error.message });
+  }
+};
+
+export const getprofile = async (req, res) => {
+  const { id } = req.params;
+  try {
+    let user = await UserModel.findOne({ id });
+    if (user) {
+      res.status(200).json({
+        message: "User Profile details",
+        data: {
+          id: user.id,
+          photo: user.photo,
+          name: user.name,
+          phone: user.phone,
+          email: user.email,
+          address: user.address,
+          state: user.state,
+          city: user.district,
+          pin: user.pin,
+          role: user.role,
+          isVerified: user.isVerified,
+          createdAt: user.createdAt,
+          updatedAt: user.updatedAt,
+        },
+      });
+    }
+
+    let branch = await Branch.findOne({ branchUUID: id });
+    console.log("branch", branch);
+    if (branch) {
+      res.status(200).json({
+        message: "Branch Profile details",
+        data: {
+          id: branch.branchUUID,
+          name: branch.name,
+          authorizedPerson: branch.authorizedPerson,
+          address: branch.address,
+          locality: branch.locality,
+          city: branch.city,
+          state: branch.state,
+          pin: branch.pin,
+          phone: branch.contact,
+          email: branch.email,
+          role: branch.role,
+          photo: branch.displayPhoto,
+          mapLink: branch.mapLink,
+          isActive: branch.isActive,
+          createdAt: branch.createdAt,
+          updatedAt: branch.updatedAt,
+        },
+      });
+    }
+
+    res.status(404).json({ message: "Profile not found" });
+  } catch (error) {
+    res.status(500).json({ message: "Server error" });
   }
 };
 
