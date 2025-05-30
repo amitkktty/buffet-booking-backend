@@ -458,6 +458,7 @@ export const createPayment = async (req, res) => {
       amount,
       paidAmount,
       bookingId,
+      isOnline:false
     });
     await paymentDetails.save();
     const booking = await Booking.findOne({ id: bookingId });
