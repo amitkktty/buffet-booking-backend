@@ -21,7 +21,7 @@ export const partialBooking = async (req, res) => {
         name,
         phone,
         email,
-        userId: user.id,         
+        userId: user.id,
       });
 
       await booking.save();
@@ -317,7 +317,6 @@ export const getBookingById = async (req, res) => {
   }
 };
 
-
 // delete booking by ID
 export const deleteBooking = async (req, res) => {
   const { id } = req.params;
@@ -380,7 +379,7 @@ export const bookingConfirmation = async (req, res) => {
       bookingStatus = "",
       transferBranchId = "",
       transferSlotId = "",
-      remark = ""
+      remark = "",
     } = req.body || {};
 
     const booking = await Booking.findOne({ id });
@@ -389,13 +388,15 @@ export const bookingConfirmation = async (req, res) => {
     }
 
     // Validate remark for specific actions
-    if ((bookingStatus === "transfer requested" || bookingStatus === "rejected") && !remark.trim()) {
+    if (
+      (bookingStatus === "transfer requested" ||
+        bookingStatus === "rejected") &&
+      !remark.trim()
+    ) {
       return res.status(400).json({
-        message: `Remark is required when booking is ${bookingStatus}`
+        message: `Remark is required when booking is ${bookingStatus}`,
       });
     }
-
-   
 
     if (bookingStatus === "transfer requested") {
       if (transferBranchId) {
@@ -406,14 +407,13 @@ export const bookingConfirmation = async (req, res) => {
           booking.transferSlotId = booking.slotUUID;
           booking.slotUUID = transferSlotId;
         }
-    booking.remark = remark;
+        booking.remark = remark;
       }
 
       booking.bookingStatus = "transfer requested";
-
     } else if (bookingStatus === "rejected") {
       booking.bookingStatus = "rejected";
-    booking.remark = remark;
+      booking.remark = remark;
     } else {
       booking.bookingStatus = "confirmed";
     }
@@ -434,41 +434,48 @@ export const bookingConfirmation = async (req, res) => {
         slotUUID: booking.slotUUID,
         transferBranchId: booking.transferBranchId || null,
         transferSlotId: booking.transferSlotId || null,
-        remark: booking.remark || null
-      }
+        remark: booking.remark || null,
+      },
     });
   } catch (error) {
-    res.status(500).json({ message: "Booking Confirmation Failed", error: error.message });
+    res
+      .status(500)
+      .json({ message: "Booking Confirmation Failed", error: error.message });
   }
 };
 
 // Payments
-export const createPayment = async(req, res)=>
-{
-  const {bookingId} = req.params;
-  const { userId, branchUUID, amount, paidAmount} = req.body;
+export const createPayment = async (req, res) => {
+  const { bookingId } = req.params;
+  const { userId, branchUUID, amount, paidAmount } = req.body;
   try {
-    if (!userId || !branchUUID || !amount || !paidAmount)
-    {
-      return res.status(404).json({message: "All fields are required"});
+    if (!userId || !branchUUID || !amount || !paidAmount) {
+      return res.status(404).json({ message: "All fields are required" });
     }
-    const paymentDetails = new paymentHistory ({
-      userId, 
-      branchUUID, 
-      amount, 
+    const paymentDetails = new paymentHistory({
+      userId,
+      branchUUID,
+      amount,
       paidAmount,
       bookingId,
     });
-    await paymentDetails.save()
-    res.status(201).json({message: "Payment successfull",data: paymentDetails});
-    
+    await paymentDetails.save();
+    const booking = await Booking.findOne({ id: bookingId });
+    booking.payments.push(paymentDetails.id);
+    booking.isInfoCompleted = true;
+    booking.isOnline = false;
+
+    await booking.save();
+    res
+      .status(201)
+      .json({
+        message: "Payment successfull",
+        data: { paymentDetails, booking },
+      });
   } catch (error) {
-    res.status(500).json({message: "Payment failed", error: error.message});
-    
+    res.status(500).json({ message: "Payment failed", error: error.message });
   }
-
-}
-
+};
 
 export const getAllPayment = async (req, res) => {
   const {
@@ -487,7 +494,6 @@ export const getAllPayment = async (req, res) => {
   const filter = {};
   let isFilterApplied = false;
 
-  
   if (startDate && endDate) {
     const start = new Date(`${startDate} 00:00:00`);
     const end = new Date(`${endDate} 23:59:59`);
@@ -601,7 +607,7 @@ export const addDuePaymentByBookingId = async (req, res) => {
     );
     const status = newDueAmount === 0 ? "success" : "failed";
     if (newDueAmount <= 0) {
-     return res.status(404).json({
+      return res.status(404).json({
         success: true,
         message: "Due Amount Not Available in this booking",
         payment: latestPayment,
@@ -634,5 +640,3 @@ export const addDuePaymentByBookingId = async (req, res) => {
     });
   }
 };
-
-
