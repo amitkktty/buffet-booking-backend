@@ -8,7 +8,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 const setCookies = (res, token) => {
-  res.cookie("token", token, {
+  res.cookie("reqToken", token, {
    httpOnly: true,                      
     secure: true,                      
     sameSite: "None",                    
