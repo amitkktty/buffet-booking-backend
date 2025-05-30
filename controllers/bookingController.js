@@ -10,6 +10,7 @@ import paymentHistory from "../models/paymentHistory.js";
 import {
   adminSockets,
   branchSockets,
+  emitSlotUpdate,
   getIO,
   userSockets,
 } from "../middleware/sockets.js";
@@ -352,40 +353,6 @@ export const updateBooking = async (req, res) => {
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
-
-    // Get Socket.IO instance
-    const io = getIO();
-
-    // Prepare notification message
-    const notification = {
-      message: `Booking ${booking.id} has been updated.`,
-      booking,
-    };
-
-    // Notify user if connected
-    const userSocketId = userSockets.get(booking.userId);
-    console.log("Sockets1",userSockets)
-    if (userSocketId) {
-      console.log("notificationUser", notification);
-      io.to(userSocketId).emit("bookingUpdated", notification);
-    }
-
-    // Notify branch if connected
-    const branchSocketId = branchSockets.get(booking.branchUUID);
-    console.log("Sockets2",branchSockets)
-    if (branchSocketId) {
-      console.log("notificationBranch", notification);
-
-      io.to(branchSocketId).emit("bookingUpdated", notification);
-    }
-
-    // Notify all connected admins
-    adminSockets.forEach((adminSocketId) => {
-      console.log("notificationAdmin", notification);
-
-      io.to(adminSocketId).emit("bookingUpdated", notification);
-    });
-
     res
       .status(200)
       .json({ message: "Booking updated successfully", data: booking });
@@ -416,7 +383,12 @@ export const getBookingsByBranch = async (req, res) => {
 export const bookingConfirmation = async (req, res) => {
   try {
     const { id } = req.params;
-    const { bookingStatus = "", transferBranchId = "", transferSlotId = "" } = req.body || {};
+    const {
+      bookingStatus = "",
+      transferBranchId = "",
+      transferSlotId = "",
+      remark = "",
+    } = req.body || {};
 
     const booking = await Booking.findOne({ id });
     if (!booking) {
@@ -438,12 +410,12 @@ export const bookingConfirmation = async (req, res) => {
       if (transferBranchId) {
         booking.transferBranchId = booking.branchUUID;
         booking.branchUUID = transferBranchId;
-
+        booking.remark = remark;
         if (transferSlotId) {
           booking.transferSlotId = booking.slotUUID;
           booking.slotUUID = transferSlotId;
         }
-      } 
+      }
 
       booking.bookingStatus = "transfer requested";
     } else if (bookingStatus === "rejected") {
@@ -454,6 +426,30 @@ export const bookingConfirmation = async (req, res) => {
     }
 
     await booking.save();
+
+    // Get Socket.IO instance
+    const io = getIO();
+
+    // Prepare notification message
+    const notification = {
+      message: `Booking ${booking.id} has been updated.`,
+      data: booking,
+    };
+
+    // Notify user if connected
+    const userSocketId = userSockets.get(booking.userId);
+
+    if (userSocketId) {
+      io.to(userSocketId).emit("bookingUpdated", notification);
+    }
+
+    if (bookingStatus === "transfer requested") {
+      // Notify branch if connected
+      const branchSocketId = branchSockets.get(booking.branchUUID);
+      if (branchSocketId) {
+        io.to(branchSocketId).emit("transferRequest", notification);
+      }
+    }
 
     res.status(200).json({
       message:
@@ -468,9 +464,23 @@ export const bookingConfirmation = async (req, res) => {
         branchUUID: booking.branchUUID,
         slotUUID: booking.slotUUID,
         transferBranchId: booking.transferBranchId || null,
-        transferSlotId : booking.transferSlotId || null,
-      }
+        transferSlotId: booking.transferSlotId || null,
+      },
     });
+
+    // send real time slots after booking confirm
+    // after slot is updated in DB
+    // const updatedSlot = {
+    //   slotId: "slot-001",
+    //   date: "2025-06-01",
+    //   time: "7:00 PM",
+    //   isAvailable: false,
+    //   bookedBy: "user-123",
+    // };
+
+    // emitSlotUpdate("branch-xyz", updatedSlot);
+
+    
   } catch (error) {
     res
       .status(500)
@@ -492,11 +502,19 @@ export const createPayment = async (req, res) => {
       amount,
       paidAmount,
       bookingId,
-      isOnline:false
+      isOnline: false,
     });
-    await paymentDetails.save()
-    res.status(201).json({message: "Payment successfull",data: paymentDetails});
-    
+    await paymentDetails.save();
+    const booking = await Booking.findOne({ id: bookingId });
+    booking.payments.push(paymentDetails.id);
+    booking.isInfoCompleted = true;
+    booking.isOnline = false;
+
+    await booking.save();
+    res.status(201).json({
+      message: "Payment successfull",
+      data: { paymentDetails, booking },
+    });
   } catch (error) {
     res.status(500).json({ message: "Payment failed", error: error.message });
   }

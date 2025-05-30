@@ -7,12 +7,17 @@ const slotSchema = new mongoose.Schema(
       type: String,
       default: uuidv4,
       unique: true,
-      index: true,
+
     },
     branchUUID: {
       type: String,
       required: true,
-      index: true,
+ 
+    },
+    slotDate: {
+      type: Date,
+      required: true,
+
     },
     slotTime: {
       type: String,
@@ -55,8 +60,11 @@ const slotSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Prevent duplicate slots for the same branch/time
-slotSchema.index({ branchUUID: 1, slotTime: 1 }, { unique: true });
+// Update unique index to include slotDate for uniqueness per day
+slotSchema.index(
+  { branchUUID: 1, slotDate: 1, slotTime: 1 },
+  { unique: true }
+);
 
 function validateAndUpdateStatus(next) {
   const update = this.getUpdate();
@@ -67,7 +75,7 @@ function validateAndUpdateStatus(next) {
   const offline = data.totalOfflineBookings;
   const available = data.availableTables;
 
-  // Check if we can auto-update isActive
+  // Auto-update isActive based on bookings
   if (
     typeof total === "number" &&
     typeof online === "number" &&
@@ -76,7 +84,7 @@ function validateAndUpdateStatus(next) {
     data.isActive = online + offline >= total ? false : true;
   }
 
-  // Check available vs total
+  // Validate availableTables <= totalTables
   if (typeof total === "number" && typeof available === "number") {
     if (available > total) {
       return next(new Error("Available tables cannot exceed total tables"));
@@ -116,7 +124,7 @@ slotSchema.pre("save", function (next) {
     this.totalTables
   ) {
     this.isActive = false;
-  } else { 
+  } else {
     this.isActive = true; // Optional
   }
 
