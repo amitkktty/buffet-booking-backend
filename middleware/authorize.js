@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 export const authorize = (allowedRoles = []) => {
   return (req, res, next) => {
     const token = req.cookies.reqToken;
+    next();
     // if (!token) {
     //   return res.status(401).json({ error: "No token provided" });
     // }
@@ -19,9 +20,9 @@ export const authorize = (allowedRoles = []) => {
     //   req.user = decoded;
 
 
-      next();
-    } catch (err) {
-      return res.status(401).json({ error: "Invalid or expired token" });
-    }
+    //   next();
+    // } catch (err) {
+    //   return res.status(401).json({ error: "Invalid or expired token" });
+    // }
   };
 };
