@@ -295,3 +295,19 @@ export const deleteSlot = async (req, res) => {
     });
   }
 };
+
+export const slotBasicDetailsByBranchId = async (req, res) => {
+  const { branchUUID } = req.params;
+
+  try {
+    const slots = await Slot.find(
+      { branchUUID, isActive: true }
+    );
+
+    res.status(200).json({ success: true, data: slots });
+  } catch (error) {
+    console.error("Error fetching slots:", error);
+    res.status(500).json({ success: false, message: "Server Error" });
+  }
+};
+

@@ -28,23 +28,24 @@ connectDB();
 const app = express();
 const server = http.createServer(app); // Create HTTP server
 
-const allowedOrigins = [
-  "http://localhost:5173",
-  "http://localhost:4173",
-  "https://shantilal-dashboard.netlify.app",
-];
-
 const corsOptions = {
   origin: function (origin, callback) {
+    const allowedOrigins = [
+       "http://localhost:5173",
+  "http://localhost:4173",
+  "https://shantilal-dashboard.netlify.app",
+    ];
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
-      console.warn(`Blocked CORS request from origin: ${origin}`);
-      callback(null, false); // Prevent crash
+      callback(new Error("Not allowed by CORS"));
     }
   },
   credentials: true,
 };
+
+app.use(cors(corsOptions));
+
 
 app.use(cors(corsOptions));
 app.use(express.json());
