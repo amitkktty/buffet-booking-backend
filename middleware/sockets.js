@@ -23,13 +23,13 @@ export function initSocket(server) {
       console.log("socketregister", { role, uuid });
 
       if (role === "user") {
-        if (!userSockets.has(uuid)) userSockets.set(uuid, new Set());
+        if (!userSockets.has(uuid)) return;
         userSockets.get(uuid).add(socket.id);
       } else if (role === "branch") {
-        if (!branchSockets.has(uuid)) branchSockets.set(uuid, new Set());
+        if (!branchSockets.has(uuid)) return;
         branchSockets.get(uuid).add(socket.id);
       } else if (role === "admin") {
-        if (!adminSockets.has(uuid)) adminSockets.set(uuid, new Set());
+        if (!adminSockets.has(uuid)) return;
         adminSockets.get(uuid).add(socket.id);
       }
     });
