@@ -1,70 +1,207 @@
-import { v4 as uuidv4 } from "uuid";
-import PaymentHistory from "../models/paymentHistory.js";
 import Booking from "../models/userBooking.js";
+import UserModel from "../models/userRegister.js";
+import Branch from "../models/Branch.js";
+import PaymentHistory from "../models/paymentHistory.js";
 
+// admin and branch dashboard
+export const dashboard = async (req, res) => {
+  const { startDate, endDate } = req.query;
+  const { branchUUID } = req.params;
+  // const user = req.user;
 
-export const dashboard = async(req, res) => {
-   const { startDate, endDate} = req.query
-    try {
-        let filter = {};
-        if (startDate && endDate) {
-            const start = new Date(`${startDate} 00:00:00`);
-            const end = new Date(`${endDate} 23:59:59`);
-            filter.createdAt = { $gte: start, $lte: end };
+  try {
+    let filter = {
+      isInfoCompleted: true,
+    };
+
+    if (startDate && endDate) {
+      const start = new Date(`${startDate} 00:00:00`);
+      const end = new Date(`${endDate} 23:59:59`);
+      filter.createdAt = { $gte: start, $lte: end };
+    }
+
+    // If the user is a branch, add branchUUID to filter
+    // if (user.role === "branch") {
+    //   filter.branchUUID = user.id;
+    // }
+
+    if (branchUUID) {
+      filter.branchUUID = branchUUID;
     }
 
     const bookings = await Booking.find(filter);
     const totalBookings = bookings.length;
-  
-      const totalGuests = bookings.reduce((acc, booking) => {
+
+    const totalGuests = bookings.reduce((acc, booking) => {
       const adults = booking.adult || 0;
       const children = booking.child || 0;
       return acc + adults + children;
     }, 0);
 
+    // Most Popular Slot
     const mostPopularSlotData = await Booking.aggregate([
       { $match: filter },
       {
-        $group: {
-          _id: "$slotUUID",
-          count: { $sum: 1 }
-        }
+        $addFields: {
+          totalGuests: { $add: ["$adult", "$child"] },
+        },
       },
-      { $sort: { count: -1 } },
-      { $limit: 1 }
+      {
+        $lookup: {
+          from: "slots",
+          localField: "slotUUID",
+          foreignField: "slotUUID",
+          as: "slotInfo",
+        },
+      },
+      { $unwind: "$slotInfo" },
+      {
+        $group: {
+          _id: "$slotInfo.slotTime",
+          guestCount: { $sum: "$totalGuests" },
+        },
+      },
+      { $sort: { guestCount: -1 } },
+      { $limit: 1 },
+    ]);
+    const mostPopularSlot = mostPopularSlotData[0]?._id ?? null;
+
+    // Most Popular Branch
+    const mostPopularbranchData = await Booking.aggregate([
+      { $match: filter },
+      {
+        $addFields: {
+          totalGuests: { $add: ["$adult", "$child"] },
+        },
+      },
+      {
+        $lookup: {
+          from: "branches",
+          localField: "branchUUID",
+          foreignField: "branchUUID",
+          as: "branchInfo",
+        },
+      },
+      { $unwind: "$branchInfo" },
+      {
+        $group: {
+          _id: "$branchInfo.name",
+          guestCount: { $sum: "$totalGuests" },
+        },
+      },
+      { $sort: { guestCount: -1 } },
+      { $limit: 1 },
+    ]);
+    const mostPopularbranch = mostPopularbranchData[0]?._id ?? null;
+
+    const buffetStats = await Booking.aggregate([
+      { $match: filter },
+      {
+        $addFields: {
+          totalGuests: { $add: ["$adult", "$child"] },
+          dayOfWeek: { $dayOfWeek: "$bookingDate" },
+        },
+      },
+      {
+        $addFields: {
+          isWeekend: {
+            $or: [{ $eq: ["$dayOfWeek", 1] }, { $eq: ["$dayOfWeek", 7] }],
+          },
+        },
+      },
+      {
+        $group: {
+          _id: "$isWeekend",
+          totalGuests: { $sum: "$totalGuests" },
+        },
+      },
     ]);
 
-    const mostPopularSlotUUID = mostPopularSlotData[0]?._id ?? null;
-    const mostPopularSlotCount = mostPopularSlotData[0]?.count ?? 0;
+    let weekdayGuests = 0;
+    let weekendGuests = 0;
 
-    const mostPopularBranchData = await Booking.aggregate([
-    { $match: filter },
-  {
-    $group: {
-      _id: "$branchUUID", 
-      count: { $sum: 1 }    
-    }
-  },
-  { $sort: { count: -1 } }, 
-  { $limit: 1 }            
-]);
+    buffetStats.forEach((item) => {
+      if (item._id === true) {
+        weekendGuests = item.totalGuests;
+      } else {
+        weekdayGuests = item.totalGuests;
+      }
+    });
 
-const mostPopularBranchUUID = mostPopularBranchData[0]?._id ?? null;
-const mostPopularBranchCount = mostPopularBranchData[0]?.count ?? 0;
+    const mostPopularBuffet =
+      weekendGuests > weekdayGuests ? "Sat-Sun" : "Mon-Fri";
 
     res.status(200).json({
-        message: "Data for dashboard fetched successfully",
+      message: "Data for dashboard fetched successfully",
+      data: {
         totalBookings,
         totalGuests,
-        mostPopularSlotUUID,
-        mostPopularSlotCount,
-        mostPopularBranchUUID,
-        mostPopularBranchCount
-    })
-    
-        
-    } catch (error) {
-        res.status(500).json({message: "unable to get data for dashboard", error: error.message});
-        
+        mostPopularbranch,
+        mostPopularSlot,
+        mostPopularBuffet,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "Unable to get data for dashboard",
+      error: error.message,
+    });
+  }
+};
+
+// user dashboard
+export const getUserDashboard = async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const bookings = await Booking.find({ userId, isInfoCompleted: true });
+    console.log("All bookings for user:", bookings);
+
+    const totalBookings = bookings.length;
+
+    const recentBooking = await Booking.findOne({
+      userId,
+      isInfoCompleted: true,
+    }).sort({ createdAt: -1 });
+    console.log("Recent Booking:", recentBooking);
+
+    let branchName = null;
+
+    if (recentBooking?.branchUUID) {
+      const branch = await Branch.findOne({
+        branchUUID: recentBooking.branchUUID,
+      });
+      branchName = branch?.name ?? null;
     }
-} 
+
+    const bookingDueDetails = await Promise.all(
+      bookings.map(async (booking) => {
+        const latestPayment = await PaymentHistory.findOne({
+          bookingId: booking.id,
+        }).sort({ paymentDate: -1 });
+        return {
+          bookingId: booking.id,
+          dueAmount: latestPayment
+            ? latestPayment.dueAmount ?? latestPayment.amount
+            : 0,
+          status: latestPayment?.status ?? "pending",
+        };
+      })
+    );
+
+    res.status(200).json({
+      message: "User dashboard data fetched successfully",
+      data: {
+        userId,
+        totalBookings,
+        branchName,
+        bookingDueDetails,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "Something went wrong",
+      error: error.message,
+    });
+  }
+};

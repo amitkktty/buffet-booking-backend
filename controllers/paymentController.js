@@ -2,7 +2,13 @@ import crypto from "crypto";
 import Razorpay from "razorpay";
 import Booking from "../models/userBooking.js";
 import BranchSecret from "../models/BranchSecret.js"; // New schema
-import PaymentHistory from "../models/paymentHistory.js"
+import PaymentHistory from "../models/paymentHistory.js";
+import {
+  adminSockets,
+  branchSockets,
+  getIO,
+  userSockets,
+} from "../middleware/sockets.js";
 
 // Step A: Create Razorpay Order (Per-Branch)
 export const createOrder = async (req, res) => {
@@ -62,7 +68,7 @@ export const verifyPayment = async (req, res) => {
       bookingData,
     } = req.body;
 
-    const branchUUID=bookingData.branchUUID;
+    const branchUUID = bookingData.branchUUID;
 
     if (!branchUUID) {
       return res
@@ -109,8 +115,27 @@ export const verifyPayment = async (req, res) => {
     // Push payment UUID, not Mongo _id
     booking.payments.push(paymentRecord.id);
     booking.isInfoCompleted = true;
-    booking.isOnline = (bookingData.isOnline === 'yes');
+    booking.isOnline = bookingData.isOnline === "yes";
     await booking.save(); // triggers isInfoCompleted pre-save hook
+
+    // Get Socket.IO instance
+    const io = getIO();
+
+    // Prepare notification message
+    const notification = {
+      message: `Booking ${booking.id} has been created.`,
+      data: {
+        booking,
+        paymentHistory: paymentRecord,
+      },
+    };
+
+    // Notify branch if connected
+    const branchSocketId = branchSockets.get(booking.branchUUID);
+
+    if (branchSocketId) {
+      io.to(branchSocketId).emit("bookingCreated", notification);
+    }
 
     return res.status(200).json({
       success: true,
@@ -127,7 +152,6 @@ export const verifyPayment = async (req, res) => {
     });
   }
 };
-
 
 // Step C: Mark Payment as Failed
 export const markPaymentFailed = async (req, res) => {
