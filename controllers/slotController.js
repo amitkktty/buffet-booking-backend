@@ -235,6 +235,40 @@ export const updateSlot = async (req, res) => {
   }
 };
 
+export const getSlotsByBranchByDate = async (req, res) => {
+  try {
+    const { branchUUID } = req.params;
+    const { date } = req.query;
+
+    if (!branchUUID) {
+      return res.status(400).json({ error: "branchUUID is required" });
+    }
+
+    // Validate and normalize date
+    if (date && isNaN(Date.parse(date))) {
+      return res.status(400).json({ error: "Invalid date format" });
+    }
+
+    const targetDate = date ? new Date(date) : new Date();
+    targetDate.setHours(0, 0, 0, 0);
+
+    const endOfDay = new Date(targetDate);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    const slots = await Slot.find({
+      branchUUID,
+      slotDate: {
+        $gte: targetDate,
+        $lte: endOfDay,
+      },
+    }).sort({ slotTime: 1 });
+
+    return res.status(200).json({ slots });
+  } catch (err) {
+    console.error("Error fetching slots:", err);
+    return res.status(500).json({ error: "Internal server error" });
+  }
+};
 
 
 // Bulk update slots for a branch

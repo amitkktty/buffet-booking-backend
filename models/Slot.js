@@ -5,7 +5,7 @@ const slotSchema = new mongoose.Schema(
   {
     slotUUID: {
       type: String,
-      default: uuidv4,
+      default: () => uuidv4(),
       unique: true,
       index: true,
     },
@@ -13,6 +13,11 @@ const slotSchema = new mongoose.Schema(
       type: String,
       required: true,
       index: true,
+    },
+    slotDate:{
+      type: Date,
+      required:true,
+      index:true,
     },
     slotTime: {
       type: String,
@@ -33,10 +38,18 @@ const slotSchema = new mongoose.Schema(
     },
     totalTables: {
       type: Number,
+      validate: {
+              validator: Number.isInteger,
+              message: '{VALUE} is not an integer value'
+               },
       required: true,
     },
     availableTables: {
-      type: Number,
+     type: Number,
+     validate: {
+              validator: Number.isInteger,
+              message: '{VALUE} is not an integer value'
+               },
       required: true,
     },
     isActive: {
@@ -45,10 +58,18 @@ const slotSchema = new mongoose.Schema(
     },
     totalOnlineBookings: {
       type: Number,
+      validate: {
+              validator: Number.isInteger,
+              message: '{VALUE} is not an integer value'
+               },
       default: 0,
     },
     totalOfflineBookings: {
       type: Number,
+      validate: {
+              validator: Number.isInteger,
+              message: '{VALUE} is not an integer value'
+               },
       default: 0,
     },
   },
@@ -56,7 +77,7 @@ const slotSchema = new mongoose.Schema(
 );
 
 // Prevent duplicate slots for the same branch/time
-slotSchema.index({ branchUUID: 1, slotTime: 1 }, { unique: true });
+slotSchema.index({ branchUUID: 1, slotDate: 1, slotTime: 1 }, { unique: true });
 
 function validateAndUpdateStatus(next) {
   const update = this.getUpdate();
