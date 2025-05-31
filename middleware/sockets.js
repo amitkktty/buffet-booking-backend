@@ -15,22 +15,23 @@ export function initSocket(server) {
   });
 
   io.on("connection", (socket) => {
-    console.log("Socket connected:", socket.id);
-
-    const joinedRooms = new Set(); // ✅ Track joined rooms per socket
+    const joinedRooms = new Set();
 
     socket.on("register", ({ role, uuid }) => {
       console.log("socketregister", { role, uuid });
 
       if (role === "user") {
-        if (!userSockets.has(uuid)) return;
+        if (!userSockets.has(uuid)) {
+          userSockets.set(uuid, new Set());
+        }
         userSockets.get(uuid).add(socket.id);
       } else if (role === "branch") {
-        if (!branchSockets.has(uuid)) return;
+        if (!branchSockets.has(uuid)) {
+          branchSockets.set(uuid, new Set());
+        }
         branchSockets.get(uuid).add(socket.id);
       } else if (role === "admin") {
-        if (!adminSockets.has(uuid)) return;
-        adminSockets.get(uuid).add(socket.id);
+        adminSockets.add(socket.id); // No need to map by uuid
       }
     });
 
@@ -56,12 +57,16 @@ export function initSocket(server) {
 
     // ✅ Clean up on disconnect
     socket.on("disconnect", () => {
-      for (const [key, val] of userSockets.entries()) {
-        if (val === socket.id) userSockets.delete(key);
+      for (const [key, socketSet] of userSockets.entries()) {
+        socketSet.delete(socket.id);
+        if (socketSet.size === 0) userSockets.delete(key);
       }
-      for (const [key, val] of branchSockets.entries()) {
-        if (val === socket.id) branchSockets.delete(key);
+
+      for (const [key, socketSet] of branchSockets.entries()) {
+        socketSet.delete(socket.id);
+        if (socketSet.size === 0) branchSockets.delete(key);
       }
+
       adminSockets.delete(socket.id);
     });
   });
@@ -79,6 +84,40 @@ function getIO() {
   if (!io) throw new Error("Socket.io not initialized");
   return io;
 }
+function notifyBranchSockets(branchUUID, eventName, data) {
+  if (!io) throw new Error("Socket.io not initialized");
+
+  const socketSet = branchSockets.get(branchUUID);
+  if (!socketSet || socketSet.size === 0) {
+    console.warn(`No sockets connected for branchUUID: ${branchUUID}`);
+    return;
+  }
+
+  for (const socketId of socketSet) {
+    io.to(socketId).emit(eventName, data);
+  }
+}
+function notifyUserSockets(userUUID, eventName, data) {
+  if (!io) throw new Error("Socket.io not initialized");
+
+  const socketSet = userSockets.get(userUUID);
+  if (!socketSet || socketSet.size === 0) {
+    console.warn(`No sockets connected for userUUID: ${userUUID}`);
+    return;
+  }
+
+  for (const socketId of socketSet) {
+    io.to(socketId).emit(eventName, data);
+  }
+}
+function notifyAllAdmins(eventName, data) {
+  if (!io) throw new Error("Socket.io not initialized");
+
+  for (const socketId of adminSockets) {
+    io.to(socketId).emit(eventName, data);
+  }
+}
+
 
 export {
   userSockets,
@@ -86,4 +125,7 @@ export {
   adminSockets,
   getIO,
   emitSlotUpdate, // ✅ slot update emitter
+  notifyBranchSockets,
+  notifyUserSockets,
+  notifyAllAdmins
 };

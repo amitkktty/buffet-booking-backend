@@ -243,7 +243,7 @@ export const getAllBooking = async (req, res) => {
       .skip((pageNum - 1) * limitNum)
       .limit(limitNum)
       .exec();
-    console.log("Booking fetched", bookings);
+
     const bookingPaymentData = await Promise.all(
       bookings.map(async (booking) => {
         const paymentHistories = await PaymentHistory.find({
@@ -255,7 +255,7 @@ export const getAllBooking = async (req, res) => {
         };
       })
     );
-    console.log("payment history", bookingPaymentData);
+  
     const totalBookings = await Booking.countDocuments(filter);
     const dateField = isLead ? "$bookDate" : "$bookingDate";
     const minMax = await Booking.aggregate([
@@ -635,7 +635,7 @@ export const addDuePaymentByBookingId = async (req, res) => {
       });
     }
 
-    console.log("latestPayment", latestPayment);
+
 
     const {
       userId,
