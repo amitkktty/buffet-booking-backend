@@ -18,6 +18,8 @@ const setCookies = (res, token) => {
   });
 };
 
+
+
 // user registration
 export const registerUser = async (req, res) => {
   try {
