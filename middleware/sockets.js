@@ -22,9 +22,16 @@ export function initSocket(server) {
     socket.on("register", ({ role, uuid }) => {
       console.log("socketregister", { role, uuid });
 
-      if (role === "user") userSockets.set(uuid, socket.id);
-      else if (role === "branch") branchSockets.set(uuid, socket.id);
-      else if (role === "admin") adminSockets.add(socket.id);
+      if (role === "user") {
+        if (!userSockets.has(uuid)) userSockets.set(uuid, new Set());
+        userSockets.get(uuid).add(socket.id);
+      } else if (role === "branch") {
+        if (!branchSockets.has(uuid)) branchSockets.set(uuid, new Set());
+        branchSockets.get(uuid).add(socket.id);
+      } else if (role === "admin") {
+        if (!adminSockets.has(uuid)) adminSockets.set(uuid, new Set());
+        adminSockets.get(uuid).add(socket.id);
+      }
     });
 
     // ✅ Subscribe to a branch room only once
