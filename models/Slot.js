@@ -75,7 +75,7 @@ const slotSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// Prevent duplicate slots for the same branch/time
+// Update unique index to include slotDate for uniqueness per day
 slotSchema.index({ branchUUID: 1, slotDate: 1, slotTime: 1 }, { unique: true });
 
 function validateAndUpdateStatus(next) {
