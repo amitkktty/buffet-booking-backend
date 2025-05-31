@@ -14,7 +14,7 @@ const setCookies = (res, token) => {
     httpOnly: true,
     secure: isProduction, // true in prod, false in dev
     sameSite: isProduction ? "None" : "Lax", // None in prod for cross-site cookies
-    maxAge: 2 * 24 * 60 * 60 * 1000, // 2 days
+    maxAge: 2 * 60 * 1000, // 2 days
   });
 };
 
