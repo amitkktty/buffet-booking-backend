@@ -4,6 +4,7 @@ export const authorize = (allowedRoles = []) => {
   return (req, res, next) => {
     const token = req.cookies.reqToken;
     // next();
+    console.log("token",token);
     if (!token) {
       return res.status(401).json({ error: "No token provided" });
     }
@@ -22,7 +23,7 @@ export const authorize = (allowedRoles = []) => {
 
       next();
     } catch (err) {
-      return res.status(401).json({ error: "Invalid or expired token" });
+      return res.status(500).json({ error: "Invalid or expired token" });
     }
   };
 };
