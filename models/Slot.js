@@ -7,22 +7,15 @@ const slotSchema = new mongoose.Schema(
       type: String,
       default: () => uuidv4(),
       unique: true,
-
     },
     branchUUID: {
       type: String,
       required: true,
- 
     },
     slotDate: {
       type: Date,
       required: true,
-
-    },
-    slotDate:{
-      type: Date,
-      required:true,
-      index:true,
+      index: true,
     },
     slotTime: {
       type: String,
@@ -44,17 +37,17 @@ const slotSchema = new mongoose.Schema(
     totalTables: {
       type: Number,
       validate: {
-              validator: Number.isInteger,
-              message: '{VALUE} is not an integer value'
-               },
+        validator: Number.isInteger,
+        message: "{VALUE} is not an integer value",
+      },
       required: true,
     },
     availableTables: {
-     type: Number,
-     validate: {
-              validator: Number.isInteger,
-              message: '{VALUE} is not an integer value'
-               },
+      type: Number,
+      validate: {
+        validator: Number.isInteger,
+        message: "{VALUE} is not an integer value",
+      },
       required: true,
     },
     isActive: {
@@ -64,17 +57,17 @@ const slotSchema = new mongoose.Schema(
     totalOnlineBookings: {
       type: Number,
       validate: {
-              validator: Number.isInteger,
-              message: '{VALUE} is not an integer value'
-               },
+        validator: Number.isInteger,
+        message: "{VALUE} is not an integer value",
+      },
       default: 0,
     },
     totalOfflineBookings: {
       type: Number,
       validate: {
-              validator: Number.isInteger,
-              message: '{VALUE} is not an integer value'
-               },
+        validator: Number.isInteger,
+        message: "{VALUE} is not an integer value",
+      },
       default: 0,
     },
   },
@@ -82,10 +75,7 @@ const slotSchema = new mongoose.Schema(
 );
 
 // Update unique index to include slotDate for uniqueness per day
-slotSchema.index(
-  { branchUUID: 1, slotDate: 1, slotTime: 1 },
-  { unique: true }
-);
+slotSchema.index({ branchUUID: 1, slotDate: 1, slotTime: 1 }, { unique: true });
 
 function validateAndUpdateStatus(next) {
   const update = this.getUpdate();
