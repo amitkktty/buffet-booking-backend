@@ -326,6 +326,7 @@ export const getBookingById = async (req, res) => {
 // delete booking by ID
 export const deleteBooking = async (req, res) => {
   const { id } = req.params;
+ 
   try {
     const booking = await Booking.findOneAndDelete({ id });
     if (!booking) {

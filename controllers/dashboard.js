@@ -7,38 +7,36 @@ import PaymentHistory from "../models/paymentHistory.js";
 export const dashboard = async (req, res) => {
   const { startDate, endDate } = req.query;
   const { branchUUID } = req.params;
-  // const user = req.user;
+  const user = req.user;
 
   try {
-    let filter = {
-      isInfoCompleted: true,
-    };
+    let filter = { isInfoCompleted: true };
 
+  
     if (startDate && endDate) {
       const start = new Date(`${startDate} 00:00:00`);
       const end = new Date(`${endDate} 23:59:59`);
       filter.createdAt = { $gte: start, $lte: end };
     }
 
-    // If the user is a branch, add branchUUID to filter
-    // if (user.role === "branch") {
-    //   filter.branchUUID = user.id;
-    // }
-
-    if (branchUUID) {
-      filter.branchUUID = branchUUID;
+    // Apply branch-level filter only if user is a branch
+    if (user.role === "branch") {
+      filter.branchUUID = user.id;
     }
 
+
+  // total booking
     const bookings = await Booking.find(filter);
     const totalBookings = bookings.length;
 
+    // total guests
     const totalGuests = bookings.reduce((acc, booking) => {
       const adults = booking.adult || 0;
       const children = booking.child || 0;
       return acc + adults + children;
     }, 0);
 
-    // Most Popular Slot
+    // popular slot
     const mostPopularSlotData = await Booking.aggregate([
       { $match: filter },
       {
@@ -66,34 +64,7 @@ export const dashboard = async (req, res) => {
     ]);
     const mostPopularSlot = mostPopularSlotData[0]?._id ?? null;
 
-    // Most Popular Branch
-    const mostPopularbranchData = await Booking.aggregate([
-      { $match: filter },
-      {
-        $addFields: {
-          totalGuests: { $add: ["$adult", "$child"] },
-        },
-      },
-      {
-        $lookup: {
-          from: "branches",
-          localField: "branchUUID",
-          foreignField: "branchUUID",
-          as: "branchInfo",
-        },
-      },
-      { $unwind: "$branchInfo" },
-      {
-        $group: {
-          _id: "$branchInfo.name",
-          guestCount: { $sum: "$totalGuests" },
-        },
-      },
-      { $sort: { guestCount: -1 } },
-      { $limit: 1 },
-    ]);
-    const mostPopularbranch = mostPopularbranchData[0]?._id ?? null;
-
+    // popular buffet
     const buffetStats = await Booking.aggregate([
       { $match: filter },
       {
@@ -131,15 +102,52 @@ export const dashboard = async (req, res) => {
     const mostPopularBuffet =
       weekendGuests > weekdayGuests ? "Sat-Sun" : "Mon-Fri";
 
+    // popular branch
+    let mostPopularbranch = null;
+
+    if (user.role === "admin") {
+      const branchStats = await Booking.aggregate([
+        { $match: filter },
+        {
+          $addFields: {
+            totalGuests: { $add: ["$adult", "$child"] },
+          },
+        },
+        {
+          $lookup: {
+            from: "branches",
+            localField: "branchUUID",
+            foreignField: "branchUUID",
+            as: "branchInfo",
+          },
+        },
+        { $unwind: "$branchInfo" },
+        {
+          $group: {
+            _id: "$branchInfo.name",
+            guestCount: { $sum: "$totalGuests" },
+          },
+        },
+        { $sort: { guestCount: -1 } },
+        { $limit: 1 },
+      ]);
+
+      mostPopularbranch = branchStats[0]?._id ?? null;
+    }
+    const response = {
+      totalBookings,
+      totalGuests,
+      mostPopularSlot,
+      mostPopularBuffet,
+    };
+
+    if (user.role === "admin") {
+      response.mostPopularbranch = mostPopularbranch;
+    }
+
     res.status(200).json({
-      message: "Data for dashboard fetched successfully",
-      data: {
-        totalBookings,
-        totalGuests,
-        mostPopularbranch,
-        mostPopularSlot,
-        mostPopularBuffet,
-      },
+      message: "Dashboard data fetched successfully",
+      data: response,
     });
   } catch (error) {
     res.status(500).json({
@@ -148,6 +156,7 @@ export const dashboard = async (req, res) => {
     });
   }
 };
+
 
 // user dashboard
 export const getUserDashboard = async (req, res) => {
@@ -205,3 +214,105 @@ export const getUserDashboard = async (req, res) => {
     });
   }
 };
+
+
+
+export const topBranches = async (req, res) => {
+  try {
+    const { startDate, endDate } = req.query;
+
+    const filter = {};
+
+    if (startDate && endDate) {
+      const start = new Date(`${startDate} 00:00:00`);
+      const end = new Date(`${endDate} 23:59:59`);
+      filter.bookDate = { $gte: start, $lte: end }; 
+    }
+
+    const data = await Booking.aggregate([
+      { $match: filter },  // Apply the dynamic filter here
+      {
+        $group: {
+          _id: "$branchUUID",
+          total_bookings: { $sum: 1 }
+        }
+      },
+      {
+        $sort: { total_bookings: -1 }
+      },
+      {
+        $lookup: {
+          from: "branches",
+          localField: "_id",
+          foreignField: "branchUUID",
+          as: "branchDetails"
+        }
+      },
+      {
+        $unwind: "$branchDetails"
+      },
+      {
+        $project: {
+          _id: 0,
+          branch_name: "$branchDetails.name",
+          total_bookings: 1
+        }
+      }
+    ]);
+
+    res.status(200).json(data);
+  } catch (err) {
+    res.status(500).json({ error: "MongoDB aggregation error", err });
+  }
+};
+
+export const topSlots = async(req, res) => {
+  try {
+    const {startDate, endDate} = req.query;
+    const filter = {};
+
+   if (startDate && endDate) {
+      const start = new Date(`${startDate} 00:00:00`);
+      const end = new Date(`${endDate} 23:59:59`);
+      filter.bookDate = { $gte: start, $lte: end }; 
+    }
+
+    const data = await Booking.aggregate([
+      {$match: filter},
+      {
+        $group: {
+          _id: "$slotUUID",
+          total_slots: {$sum: 1}
+        }
+      },
+      {
+        $sort: {total_slots: -1}
+      },
+      {
+        $lookup: {
+          from: "slots",
+          localField: "_id",
+          foreignField: "slotUUID",
+          as: "slotDetails"
+        },
+      },
+      {
+        $unwind: "$slotDetails"
+      },
+      {
+        $project: {
+          _id: 0,
+          slot_name: "$slotDetails.slotTime",
+          total_slots: 1
+        }
+      }
+    ]);
+    res.status(200).json(data);
+  }
+  catch (error) {
+    res.status(500).json({message: "slots error", error: error.message});
+
+  }
+}
+
+
