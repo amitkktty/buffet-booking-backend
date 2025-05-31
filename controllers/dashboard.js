@@ -164,7 +164,7 @@ export const getUserDashboard = async (req, res) => {
     const { userId } = req.params;
 
     const bookings = await Booking.find({ userId, isInfoCompleted: true });
-    console.log("All bookings for user:", bookings);
+
 
     const totalBookings = bookings.length;
 
@@ -172,7 +172,7 @@ export const getUserDashboard = async (req, res) => {
       userId,
       isInfoCompleted: true,
     }).sort({ createdAt: -1 });
-    console.log("Recent Booking:", recentBooking);
+
 
     let branchName = null;
 

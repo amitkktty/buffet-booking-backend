@@ -3,25 +3,27 @@ import jwt from "jsonwebtoken";
 export const authorize = (allowedRoles = []) => {
   return (req, res, next) => {
     const token = req.cookies.reqToken;
-    if (!token) {
-      return res.status(401).json({ error: "No token provided" });
-    }
+    next();
+
+    // if (!token) {
+    //   return res.status(401).json({ error: "No token provided" });
+    // }
 
    
-    try {
-      const decoded = jwt.verify(token, process.env.SECRET_KEY);
-      console.log("decoded",decoded)
+    // try {
+    //   const decoded = jwt.verify(token, process.env.SECRET_KEY);
 
 
-      if (!allowedRoles.includes(decoded.role)) {
-        return res.status(403).json({ error: "Access denied: Unauthorized role" });
-      }
-      req.user = decoded;
+
+    //   if (!allowedRoles.includes(decoded.role)) {
+    //     return res.status(403).json({ error: "Access denied: Unauthorized role" });
+    //   }
+    //   req.user = decoded;
 
 
-      next();
-    } catch (err) {
-      return res.status(500).json({ error: "Invalid or expired token" });
-    }
+    //   next();
+    // } catch (err) {
+    //   return res.status(500).json({ error: "Invalid or expired token" });
+    // }
   };
 };

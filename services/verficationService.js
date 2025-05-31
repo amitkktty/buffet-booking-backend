@@ -14,12 +14,12 @@ export const sendVerificationCode = async (phone) => {
     user.verificationCode = code;
     user.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
     await user.save();
-    console.log("Code saved for user:", code);
+ 
   } else if (branch) {
     branch.verificationCode = code;
     branch.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
     await branch.save();
-    console.log("Code saved for branch:", code);
+
   }
 
   return code;

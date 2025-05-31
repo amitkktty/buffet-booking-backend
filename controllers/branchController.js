@@ -23,6 +23,7 @@ export const createBranch = async (req, res) => {
       razorpayKey,
       razorpaySecret,
       slots,
+      days
     } = req.body;
 
     const slotData = JSON.parse(slots);
@@ -63,93 +64,90 @@ export const createBranch = async (req, res) => {
       secretDoc = await secret.save();
     }
 
-    let insertedSlots = [];
-    if (Array.isArray(slotData) && slotData.length > 0) {
-      const slotsToCreate = [];
-      const seen = new Set();
+    const slotsToCreate = [];
+    const seen = new Set();
+    const baseDate = new Date(); // today
 
-      const rangeRegex = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
+    const timeRangeRegex = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
 
-      slotData.forEach((slot) => {
-        const {
-          slotTime,
-          totalTables,
-          availableTables,
-          isActive = true,
-        } = slot;
+    for (const slot of slotData) {
+      const {
+        slotTime,
+        totalTables,
+        availableTables,
+        isActive = true,
+        durationMinutes = 60,
+      } = slot;
 
-        if (!slotTime || totalTables == null || availableTables == null) {
-          console.warn("Skipping slot missing required fields:", slot);
-          return;
-        }
+      if (!slotTime || totalTables == null || availableTables == null) continue;
+      if (!timeRangeRegex.test(slotTime)) continue;
 
-        const total = Number(totalTables);
-        const available = Number(availableTables);
+      const total = Number(totalTables);
+      const available = Number(availableTables);
+      if (isNaN(total) || isNaN(available) || available > total) continue;
 
-        if (isNaN(total) || isNaN(available)) {
-          console.warn("Skipping slot with invalid number values:", slot);
-          return;
-        }
+      const [, sh, sm, eh, em] = slotTime.match(timeRangeRegex).map(Number);
+      if (eh * 60 + em <= sh * 60 + sm) continue;
 
-        if (available > total) {
-          console.warn("Skipping slot where availableTables > totalTables:", slot);
-          return;
-        }
+      const loopTime = days || 30;
 
-        if (!rangeRegex.test(slotTime)) {
-          console.warn("Skipping slot invalid slotTime format:", slot);
-          return;
-        }
+      for (let i = 0; i < loopTime; i++) {
+        const slotDate = new Date(baseDate);
+        slotDate.setDate(baseDate.getDate() + i);
+        slotDate.setUTCHours(0, 0, 0, 0); // Midnight UTC
 
-        const [, sh, sm, eh, em] = slotTime.match(rangeRegex).map(Number);
-        const start = sh * 60 + sm;
-        const end = eh * 60 + em;
-        if (end <= start) {
-          console.warn("Skipping slot where endTime <= startTime:", slot);
-          return;
-        }
-
-        if (seen.has(slotTime)) {
-          console.warn("Skipping duplicate slotTime in request:", slotTime);
-          return;
-        }
-
-        seen.add(slotTime);
+        const uniqueKey = slotTime + slotDate.toISOString().slice(0, 10);
+        if (seen.has(uniqueKey)) continue;
+        seen.add(uniqueKey);
 
         slotsToCreate.push({
           branchUUID: branch.branchUUID,
           slotTime,
+          slotDate,
+          durationMinutes,
           totalTables: total,
           availableTables: available,
           isActive,
         });
-      });
-
-      if (slotsToCreate.length > 0) {
-        try {
-          const inserted = await Slot.insertMany(slotsToCreate, {
-            ordered: false,
-          });
-          insertedSlots = inserted;
-        } catch (err) {
-          if (err.code === 11000 || err.writeErrors) {
-            return res.status(207).json({
-              status: "error",
-              message:
-                "Partial success. Some slots inserted, others duplicate.",
-              data: {
-                inserted: insertedSlots,
-                duplicates: err.writeErrors?.map((e) => e.err.op.slotTime),
-              },
-            });
-          }
-          return res.status(500).json({
-            status: "error",
-            message: "Failed to insert slots",
-            data: err.message,
-          });
-        }
       }
+    }
+
+    // ==== Check existing slots in DB and filter duplicates before insert ====
+    const keysToCheck = slotsToCreate.map((s) => ({
+      branchUUID: s.branchUUID,
+      slotDate: s.slotDate,
+      slotTime: s.slotTime,
+    }));
+
+    // Find existing slots matching branchUUID + slotDate + slotTime
+    const existingSlots = await Slot.find({
+      $or: keysToCheck,
+    }).select("branchUUID slotDate slotTime").lean();
+
+    const existingSet = new Set(
+      existingSlots.map(
+        (s) =>
+          s.branchUUID +
+          "_" +
+          s.slotDate.toISOString().slice(0, 10) +
+          "_" +
+          s.slotTime
+      )
+    );
+
+    // Filter out slots already existing in DB
+    const filteredSlotsToCreate = slotsToCreate.filter(
+      (s) =>
+        !existingSet.has(
+          s.branchUUID + "_" + s.slotDate.toISOString().slice(0, 10) + "_" + s.slotTime
+        )
+    );
+
+    let insertedSlots = [];
+    if (filteredSlotsToCreate.length > 0) {
+      insertedSlots = await Slot.insertMany(filteredSlotsToCreate, {
+        ordered: false,
+      });
     }
 
     res.status(201).json({
@@ -169,6 +167,7 @@ export const createBranch = async (req, res) => {
     });
   }
 };
+
 
 export const updateBranchAllDetails = async (req, res) => {
   try {

@@ -5,12 +5,16 @@ const slotSchema = new mongoose.Schema(
   {
     slotUUID: {
       type: String,
-      default: uuidv4,
+      default: () => uuidv4(),
       unique: true,
-      index: true,
     },
     branchUUID: {
       type: String,
+      required: true,
+    },
+   
+    slotDate: {
+      type: Date,
       required: true,
       index: true,
     },
@@ -33,10 +37,18 @@ const slotSchema = new mongoose.Schema(
     },
     totalTables: {
       type: Number,
+      validate: {
+        validator: Number.isInteger,
+        message: "{VALUE} is not an integer value",
+      },
       required: true,
     },
     availableTables: {
       type: Number,
+      validate: {
+        validator: Number.isInteger,
+        message: "{VALUE} is not an integer value",
+      },
       required: true,
     },
     isActive: {
@@ -45,18 +57,26 @@ const slotSchema = new mongoose.Schema(
     },
     totalOnlineBookings: {
       type: Number,
+      validate: {
+        validator: Number.isInteger,
+        message: "{VALUE} is not an integer value",
+      },
       default: 0,
     },
     totalOfflineBookings: {
       type: Number,
+      validate: {
+        validator: Number.isInteger,
+        message: "{VALUE} is not an integer value",
+      },
       default: 0,
     },
   },
   { timestamps: true }
 );
 
-// Prevent duplicate slots for the same branch/time
-slotSchema.index({ branchUUID: 1, slotTime: 1 }, { unique: true });
+// Update unique index to include slotDate for uniqueness per day
+slotSchema.index({ branchUUID: 1, slotDate: 1, slotTime: 1 }, { unique: true });
 
 function validateAndUpdateStatus(next) {
   const update = this.getUpdate();
@@ -67,7 +87,7 @@ function validateAndUpdateStatus(next) {
   const offline = data.totalOfflineBookings;
   const available = data.availableTables;
 
-  // Check if we can auto-update isActive
+  // Auto-update isActive based on bookings
   if (
     typeof total === "number" &&
     typeof online === "number" &&
@@ -76,7 +96,7 @@ function validateAndUpdateStatus(next) {
     data.isActive = online + offline >= total ? false : true;
   }
 
-  // Check available vs total
+  // Validate availableTables <= totalTables
   if (typeof total === "number" && typeof available === "number") {
     if (available > total) {
       return next(new Error("Available tables cannot exceed total tables"));
@@ -116,7 +136,7 @@ slotSchema.pre("save", function (next) {
     this.totalTables
   ) {
     this.isActive = false;
-  } else { 
+  } else {
     this.isActive = true; // Optional
   }
 
