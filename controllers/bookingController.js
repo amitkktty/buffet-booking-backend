@@ -12,6 +12,8 @@ import {
   branchSockets,
   emitSlotUpdate,
   getIO,
+  notifyBranchSockets,
+  notifyUserSockets,
   userSockets,
 } from "../middleware/sockets.js";
 
@@ -427,28 +429,25 @@ export const bookingConfirmation = async (req, res) => {
 
     await booking.save();
 
-    // Get Socket.IO instance
-    const io = getIO();
-
+  
     // Prepare notification message
     const notification = {
       message: `Booking ${booking.id} has been updated.`,
       data: booking,
     };
 
-    // Notify user if connected
-    const userSocketId = userSockets.get(booking.userId);
+    const removeBookingID= {
+      message: `Booking ${booking.id} has been ${booking.bookingStatus}.`,
+      data: booking.id,
+    };
 
-    if (userSocketId) {
-      io.to(userSocketId).emit("bookingUpdated", notification);
-    }
+    // Notify user if connected
+    notifyUserSockets(booking.userId,"bookingUpdated",notification)
 
     if (bookingStatus === "transfer requested") {
-      // Notify branch if connected
-      const branchSocketId = branchSockets.get(booking.branchUUID);
-      if (branchSocketId) {
-        io.to(branchSocketId).emit("transferRequest", notification);
-      }
+      notifyBranchSockets(booking.branchUUID,"transferRequest",notification)
+    } else{
+      notifyBranchSockets(booking.branchUUID,"removeBooking",removeBookingID)
     }
 
     res.status(200).json({
@@ -467,18 +466,6 @@ export const bookingConfirmation = async (req, res) => {
         transferSlotId: booking.transferSlotId || null,
       },
     });
-
-    // send real time slots after booking confirm
-    // after slot is updated in DB
-    // const updatedSlot = {
-    //   slotId: "slot-001",
-    //   date: "2025-06-01",
-    //   time: "7:00 PM",
-    //   isAvailable: false,
-    //   bookedBy: "user-123",
-    // };
-
-    // emitSlotUpdate("branch-xyz", updatedSlot);
 
     
   } catch (error) {
