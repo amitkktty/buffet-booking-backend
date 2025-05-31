@@ -81,16 +81,11 @@ const slotSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-<<<<<<< HEAD
-// Prevent duplicate slots for the same branch/time
-slotSchema.index({ branchUUID: 1, slotDate: 1, slotTime: 1 }, { unique: true });
-=======
 // Update unique index to include slotDate for uniqueness per day
 slotSchema.index(
   { branchUUID: 1, slotDate: 1, slotTime: 1 },
   { unique: true }
 );
->>>>>>> e63f7fdf4d3617591f437f9a8cd36305201abd7e
 
 function validateAndUpdateStatus(next) {
   const update = this.getUpdate();
