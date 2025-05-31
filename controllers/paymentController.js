@@ -7,6 +7,7 @@ import {
   adminSockets,
   branchSockets,
   getIO,
+  notifyAllAdmins,
   notifyBranchSockets,
   userSockets,
 } from "../middleware/sockets.js";
@@ -131,6 +132,7 @@ export const verifyPayment = async (req, res) => {
 
    
     notifyBranchSockets(booking.branchUUID,'bookingCreated',notification)
+    notifyAllAdmins("notificationAdmin",notification)
 
     return res.status(200).json({
       success: true,

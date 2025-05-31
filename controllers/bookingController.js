@@ -448,6 +448,7 @@ export const bookingConfirmation = async (req, res) => {
       notifyBranchSockets(booking.branchUUID,"transferRequest",notification)
     } else{
       notifyBranchSockets(booking.branchUUID,"removeBooking",removeBookingID)
+      notifyAllAdmins("removeNotificationAdmin",removeBookingID)
     }
 
     res.status(200).json({
