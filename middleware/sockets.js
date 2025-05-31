@@ -86,7 +86,7 @@ function getIO() {
 }
 function notifyBranchSockets(branchUUID, eventName, data) {
   if (!io) throw new Error("Socket.io not initialized");
-
+console.log("branchSockets",branchSockets)
   const socketSet = branchSockets.get(branchUUID);
   if (!socketSet || socketSet.size === 0) {
     console.warn(`No sockets connected for branchUUID: ${branchUUID}`);
