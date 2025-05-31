@@ -8,14 +8,15 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 const setCookies = (res, token) => {
+  const isProduction = process.env.NODE_ENV === "production";
+
   res.cookie("reqToken", token, {
-   httpOnly: true,                      
-    secure: true,                      
-    sameSite: "None",                    
-    maxAge: 2 * 24 * 60 * 60 * 1000, 
+    httpOnly: true,
+    secure: isProduction, // true in prod, false in dev
+    sameSite: isProduction ? "None" : "Lax", // None in prod for cross-site cookies
+    maxAge: 2 * 24 * 60 * 60 * 1000, // 2 days
   });
 };
-
 
 // user registration
 export const registerUser = async (req, res) => {
