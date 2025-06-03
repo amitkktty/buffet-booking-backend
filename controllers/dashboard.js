@@ -1,5 +1,4 @@
 import Booking from "../models/userBooking.js";
-
 import Branch from "../models/Branch.js";
 import PaymentHistory from "../models/paymentHistory.js";
 
@@ -215,7 +214,6 @@ export const getUserDashboard = async (req, res) => {
   }
 };
 
-<<<<<<< HEAD
 //Bhanwi
 //URL: GET /api/dashboard/branch-revenue
 //Query Params: branchUUID, month, year
@@ -416,7 +414,6 @@ export const getDailyRevenue = async (req, res) => {
 
   res.json(result.map((r) => ({ day: r._id, revenue: r.total })));
 };
-=======
 
 
 export const topBranches = async (req, res) => {
@@ -519,4 +516,3 @@ export const topSlots = async(req, res) => {
 }
 
 
->>>>>>> 8e11a6ba8dcdb70c4a41dd52337a538b977df1b1
