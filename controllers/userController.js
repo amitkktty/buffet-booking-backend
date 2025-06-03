@@ -1,20 +1,20 @@
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import Branch from "../models/Branch.js";
 import UserModel from "../models/userRegister.js";
 import {
-  verifyCode,
-  sendVerificationCode,
+  sendResetPasswordCode,
+  verifyResetCodeAndSetPassword
 } from "../services/verficationService.js";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 
 const setCookies = (res, token) => {
   const isProduction = process.env.NODE_ENV === "production";
 
   res.cookie("reqToken", token, {
-    httpOnly: true,
+    httpOnly: false,
     secure: isProduction, // true in prod, false in dev
     sameSite: isProduction ? "None" : "Lax", // None in prod for cross-site cookies
-    maxAge: 2 * 24 * 60 * 60 * 1000, // 2 days
+    maxAge: 2 *60*24* 60 * 1000, // 2 days
   });
 };
 
@@ -70,6 +70,7 @@ export const loginUser = async (req, res) => {
     let user = await UserModel.findOne({ phone });
 
     if (user) {
+
       const isMatch = await bcrypt.compare(password, user.password);
       if (isMatch) {
         const payload = {
@@ -119,7 +120,7 @@ export const loginUser = async (req, res) => {
           },
         });
       } else {
-        return res.status(401).json({ message: "Incorrect password" });
+        return res.status(401).json({ message: "Invalid Crediential" });
       }
     }
     return res.status(404).json({ message: "User or Branch not found" });
@@ -157,7 +158,7 @@ export const getprofile = async (req, res) => {
     }
 
     let branch = await Branch.findOne({ branchUUID: id });
-    console.log("branch", branch);
+  
     if (branch) {
       res.status(200).json({
         message: "Branch Profile details",
@@ -194,12 +195,12 @@ export const forgotPassword = async (req, res) => {
 
   try {
     if (step === "send") {
-      const sentCode = await sendVerificationCode(phone);
+      const sentCode = await sendResetPasswordCode(phone);
       return res.json({ message: "Code sent" });
     }
 
     if (step === "reset") {
-      await verifyCode({ phone, code, purpose: "resetPassword", newPassword });
+      await verifyResetCodeAndSetPassword({ phone, code, newPassword });
       return res.json({ message: "Password reset successful" });
     }
 

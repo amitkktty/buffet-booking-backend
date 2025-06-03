@@ -7,13 +7,14 @@ import {
   adminSockets,
   branchSockets,
   getIO,
+  notifyAllAdmins,
+  notifyBranchSockets,
   userSockets,
 } from "../middleware/sockets.js";
 
 // Step A: Create Razorpay Order (Per-Branch)
 export const createOrder = async (req, res) => {
   try {
-    console.log("hit1");
     const { amount, branchUUID } = req.body;
 
     if (!amount || amount <= 0 || !branchUUID) {
@@ -24,7 +25,6 @@ export const createOrder = async (req, res) => {
 
     const branchSecret = await BranchSecret.findOne({ branchUUID });
     if (!branchSecret) {
-      console.log("hit2");
       return res
         .status(404)
         .json({ success: false, message: "Branch payment config not found" });
@@ -40,9 +40,9 @@ export const createOrder = async (req, res) => {
       currency: "INR",
       receipt: `rcpt_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
     };
-    console.log("hit3");
+
     const order = await razorpay.orders.create(options);
-    console.log("hit4");
+
     res.status(200).json({
       success: true,
       order,
@@ -130,12 +130,9 @@ export const verifyPayment = async (req, res) => {
       },
     };
 
-    // Notify branch if connected
-    const branchSocketId = branchSockets.get(booking.branchUUID);
-
-    if (branchSocketId) {
-      io.to(branchSocketId).emit("bookingCreated", notification);
-    }
+   
+    notifyBranchSockets(booking.branchUUID,'bookingCreated',notification)
+    notifyAllAdmins("notificationAdmin",notification)
 
     return res.status(200).json({
       success: true,

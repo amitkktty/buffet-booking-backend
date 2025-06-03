@@ -12,6 +12,7 @@ const slotSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+   
     slotDate: {
       type: Date,
       required: true,

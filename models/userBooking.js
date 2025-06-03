@@ -20,7 +20,7 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
-    slotUUID: {
+    timeSlot : {
       type: String,
       default: "",
     },

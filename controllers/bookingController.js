@@ -12,6 +12,8 @@ import {
   branchSockets,
   emitSlotUpdate,
   getIO,
+  notifyBranchSockets,
+  notifyUserSockets,
   userSockets,
 } from "../middleware/sockets.js";
 
@@ -106,7 +108,7 @@ export const createBooking = async (req, res) => {
     location,
     bookingPurpose,
     bookingDate,
-    slotUUID,
+    timeSlot,
     adult,
     child,
     otp,
@@ -123,7 +125,7 @@ export const createBooking = async (req, res) => {
       email,
       bookingPurpose,
       bookingDate,
-      slotUUID,
+      timeSlot,
       adult,
       child,
       location,
@@ -243,7 +245,7 @@ export const getAllBooking = async (req, res) => {
       .skip((pageNum - 1) * limitNum)
       .limit(limitNum)
       .exec();
-    console.log("Booking fetched", bookings);
+
     const bookingPaymentData = await Promise.all(
       bookings.map(async (booking) => {
         const paymentHistories = await PaymentHistory.find({
@@ -255,7 +257,7 @@ export const getAllBooking = async (req, res) => {
         };
       })
     );
-    console.log("payment history", bookingPaymentData);
+  
     const totalBookings = await Booking.countDocuments(filter);
     const dateField = isLead ? "$bookDate" : "$bookingDate";
     const minMax = await Booking.aggregate([
@@ -327,6 +329,7 @@ export const getBookingById = async (req, res) => {
 // delete booking by ID
 export const deleteBooking = async (req, res) => {
   const { id } = req.params;
+ 
   try {
     const booking = await Booking.findOneAndDelete({ id });
     if (!booking) {
@@ -427,28 +430,26 @@ export const bookingConfirmation = async (req, res) => {
 
     await booking.save();
 
-    // Get Socket.IO instance
-    const io = getIO();
-
+  
     // Prepare notification message
     const notification = {
       message: `Booking ${booking.id} has been updated.`,
       data: booking,
     };
 
-    // Notify user if connected
-    const userSocketId = userSockets.get(booking.userId);
+    const removeBookingID= {
+      message: `Booking ${booking.id} has been ${booking.bookingStatus}.`,
+      data: booking.id,
+    };
 
-    if (userSocketId) {
-      io.to(userSocketId).emit("bookingUpdated", notification);
-    }
+    // Notify user if connected
+    notifyUserSockets(booking.userId,"bookingUpdated",notification)
 
     if (bookingStatus === "transfer requested") {
-      // Notify branch if connected
-      const branchSocketId = branchSockets.get(booking.branchUUID);
-      if (branchSocketId) {
-        io.to(branchSocketId).emit("transferRequest", notification);
-      }
+      notifyBranchSockets(booking.branchUUID,"transferRequest",notification)
+    } else{
+      notifyBranchSockets(booking.branchUUID,"removeBooking",removeBookingID)
+      notifyAllAdmins("removeNotificationAdmin",removeBookingID)
     }
 
     res.status(200).json({
@@ -467,18 +468,6 @@ export const bookingConfirmation = async (req, res) => {
         transferSlotId: booking.transferSlotId || null,
       },
     });
-
-    // send real time slots after booking confirm
-    // after slot is updated in DB
-    // const updatedSlot = {
-    //   slotId: "slot-001",
-    //   date: "2025-06-01",
-    //   time: "7:00 PM",
-    //   isAvailable: false,
-    //   bookedBy: "user-123",
-    // };
-
-    // emitSlotUpdate("branch-xyz", updatedSlot);
 
     
   } catch (error) {
@@ -509,6 +498,7 @@ export const createPayment = async (req, res) => {
     booking.payments.push(paymentDetails.id);
     booking.isInfoCompleted = true;
     booking.isOnline = false;
+    booking.bookingStatus = 'confirmed';
 
     await booking.save();
     res.status(201).json({
@@ -635,7 +625,7 @@ export const addDuePaymentByBookingId = async (req, res) => {
       });
     }
 
-    console.log("latestPayment", latestPayment);
+
 
     const {
       userId,
