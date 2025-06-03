@@ -18,10 +18,8 @@ router.get("/guest-metrics", getGuestMetrics);
 router.get("/payment-mode", getPaymentModeSplit);
 router.get("/upcoming-bookings", getUpcomingBookings);
 router.get("/daily-revenue", getDailyRevenue);
-
-export default router;
-
 router.get('/userdashboard/:userId', authenticate, getUserDashboard);
 router.get('/topbranches',authenticate, topBranches);
 router.get('/topslots', authenticate, topSlots);
 
+export default router;
