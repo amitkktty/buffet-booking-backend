@@ -8,6 +8,7 @@ export const dashboard = async (req, res) => {
   const { startDate, endDate } = req.query;
   const { branchUUID } = req.params;
   const user = req.user;
+  
 
   try {
     let filter = { isInfoCompleted: true };
@@ -229,7 +230,7 @@ export const topBranches = async (req, res) => {
       filter.bookDate = { $gte: start, $lte: end }; 
     }
 
-    const data = await Booking.aggregate([
+    const topBranchName = await Booking.aggregate([
       { $match: filter }, 
       {
         $group: {
@@ -260,7 +261,8 @@ export const topBranches = async (req, res) => {
       }
     ]);
 
-    res.status(200).json(data);
+    res.status(200).json({
+      data: topBranchName});
   } catch (err) {
     res.status(500).json({ error: "MongoDB aggregation error", err });
   }
@@ -277,7 +279,7 @@ export const topSlots = async(req, res) => {
       filter.bookDate = { $gte: start, $lte: end }; 
     }
 
-    const data = await Booking.aggregate([
+    const topSlotUtilization = await Booking.aggregate([
       {$match: filter},
       {
         $group: {
@@ -308,7 +310,7 @@ export const topSlots = async(req, res) => {
         }
       }
     ]);
-    res.status(200).json(data);
+    res.status(200).json({data: topSlotUtilization});
   }
   catch (error) {
     res.status(500).json({message: "slots error", error: error.message});
