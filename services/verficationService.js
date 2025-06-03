@@ -111,44 +111,56 @@ export const sendResetPasswordCode = async (phone) => {
     user.verificationCode = code;
     user.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
     await user.save();
- 
   } else if (branch) {
     branch.verificationCode = code;
     branch.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
     await branch.save();
-
   }
 
   return code;
 };
 
-export const verifyResetCodeAndSetPassword = async ({ phone, code, purpose, newPassword }) => {
+export const verifyResetCodeAndSetPassword = async ({
+  phone,
+  code,
+  newPassword,
+}) => {
+  // Find User or Branch based on phone
   const user = await UserModel.findOne({ phone });
   const branch = await Branch.findOne({ contact: phone });
 
   const account = user || branch;
 
-  if (!account) throw new Error("User or Branch not found");
-  if (!account.verificationCode) throw new Error("No code found");
-  if (`${account.verificationCode}` !== `${code}`)
-    throw new Error("Invalid code");
-  if (Date.now() > account.verificationCodeExpire)
-    throw new Error("Code expired");
-
-  if (purpose === "verifyOtp") {
-    account.isVerified = true;
-  } else if (purpose === "resetPassword") {
-    if (!newPassword) throw new Error("New password required");
-    const hashed = await bcrypt.hash(newPassword, 10);
-    if (user) {
-      account.password = hashed;
-    }
-    if (branch) {
-      account.password = newPassword;
-    }
+  if (!account) {
+    throw new Error("User or Branch not found");
   }
 
+  if (!account.verificationCode) {
+    throw new Error("No verification code found");
+  }
+  if (Date.now() > account.verificationCodeExpire) {
+    throw new Error("Verification code expired");
+  }
+
+  if (`${account.verificationCode}` !== `${code}`) {
+    throw new Error("Invalid verification code");
+  }
+
+  // Set new password and update verification status
+
+  if (user) {
+    account.password = await bcrypt.hash(newPassword, 10);
+    account.isVerified = true; // Optional: update only for user
+  }
+  if (branch) {
+    account.password = newPassword;
+  }
+
+  // Clear verification code
   account.verificationCode = undefined;
   account.verificationCodeExpire = undefined;
+
   await account.save();
+
+  return { success: true, message: "Password reset successfully" };
 };

@@ -12,4 +12,4 @@ router.post("/sendOtp", authenticate, sendVerificationCode );
 router.post("/verifyOtp", authenticate, verifyCode);
 
 
-export default router;   
+export default router;

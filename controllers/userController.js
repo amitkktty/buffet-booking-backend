@@ -70,6 +70,7 @@ export const loginUser = async (req, res) => {
     let user = await UserModel.findOne({ phone });
 
     if (user) {
+
       const isMatch = await bcrypt.compare(password, user.password);
       if (isMatch) {
         const payload = {
@@ -119,7 +120,7 @@ export const loginUser = async (req, res) => {
           },
         });
       } else {
-        return res.status(401).json({ message: "Incorrect password" });
+        return res.status(401).json({ message: "Invalid Crediential" });
       }
     }
     return res.status(404).json({ message: "User or Branch not found" });
@@ -199,7 +200,7 @@ export const forgotPassword = async (req, res) => {
     }
 
     if (step === "reset") {
-      await verifyResetCodeAndSetPassword({ phone, code, purpose: "resetPassword", newPassword });
+      await verifyResetCodeAndSetPassword({ phone, code, newPassword });
       return res.json({ message: "Password reset successful" });
     }
 
