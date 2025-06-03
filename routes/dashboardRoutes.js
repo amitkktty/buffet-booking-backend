@@ -6,7 +6,7 @@ const router = express.Router();
 
 router.get('/dashboard/:branchUUID', authenticate, dashboard);
 router.get('/userdashboard/:userId', authenticate, getUserDashboard);
-router.get('/topbranches', topBranches);
-router.get('/topslots', topSlots);
+router.get('/topbranches',authenticate, topBranches);
+router.get('/topslots', authenticate, topSlots);
 
 export default router;

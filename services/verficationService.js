@@ -2,7 +2,104 @@ import Branch from "../models/Branch.js";
 import UserModel from "../models/userRegister.js";
 import bcrypt from "bcryptjs";
 
-export const sendVerificationCode = async (phone) => {
+export const sendVerificationCode = async (req, res) => {
+  const { phone } = req.body;
+  console.log("body:", req.body);
+  console.log("phone:", phone);
+
+  try {
+    const code = "1234"; // You can replace this with a random generator
+
+    // Check for user first
+    const user = await UserModel.findOne({ phone });
+
+    if (user) {
+      const expireDate = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes from now
+      user.verificationCode = code;
+      user.verificationCodeExpire = expireDate;
+      await user.save();
+
+      return res.status(200).json({
+        success: true,
+        message: "Verification code sent to user",
+        expiredTime: expireDate.toISOString(),
+      });
+    }
+
+    // If not a user, check for branch
+    const branch = await Branch.findOne({ contact: phone });
+
+    if (branch) {
+      const expireDate = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes from now
+      branch.verificationCode = code;
+      branch.verificationCodeExpire = expireDate;
+      await branch.save();
+
+      return res.status(200).json({
+        success: true,
+        message: "Verification code sent to branch",
+        expiredTime: expireDate.toISOString(),
+      });
+    }
+
+    // If neither user nor branch is found
+    return res.status(404).json({
+      success: false,
+      message: "User or Branch not found",
+    });
+  } catch (error) {
+    console.error("Error sending verification code:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong",
+    });
+  }
+};
+
+export const verifyCode = async (req, res) => {
+  const { phone, code } = req.body;
+
+  try {
+    const user = await UserModel.findOne({ phone });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    if (
+      user.verificationCode !== code ||
+      !user.verificationCodeExpire ||
+      new Date() > new Date(user.verificationCodeExpire)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid or expired verification code",
+      });
+    }
+
+    // Optionally reset the verification code after successful verification
+    user.verificationCode = null;
+    user.verificationCodeExpire = null;
+    user.isVerified = true;
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "User Verified Successful",
+    });
+  } catch (error) {
+    console.error("Error verifying code:", error.message);
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong",
+    });
+  }
+};
+
+export const sendResetPasswordCode = async (phone) => {
   const user = await UserModel.findOne({ phone });
   const branch = await Branch.findOne({ contact: phone });
 
@@ -25,7 +122,7 @@ export const sendVerificationCode = async (phone) => {
   return code;
 };
 
-export const verifyCode = async ({ phone, code, purpose, newPassword }) => {
+export const verifyResetCodeAndSetPassword = async ({ phone, code, purpose, newPassword }) => {
   const user = await UserModel.findOne({ phone });
   const branch = await Branch.findOne({ contact: phone });
 

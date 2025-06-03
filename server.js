@@ -16,8 +16,9 @@ import paymentRoutes from "./routes/payment.route.js";
 import userRoute from './routes/userRoutes.js';
 import branchSecretRoutes from './routes/branchSecret.route.js';
 import slotRoutes from './routes/slot.route.js';
-import dashboardRoute from './routes/dashboardRoutes.js'
+import dashboardRoute from './routes/dashboardRoutes.js';
 import { initSocket } from "./middleware/sockets.js";
+import otpRoutes from "./routes/otpVerificationRoutes.js"
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -62,6 +63,7 @@ app.use('/api/payment', paymentRoutes);
 app.use('/api/branch-secrets', branchSecretRoutes);
 app.use("/api/slots", slotRoutes);
 app.use("/api", dashboardRoute);
+app.use("/api/otp", otpRoutes);
 
 
 // Initialize Socket.IO

@@ -1,5 +1,5 @@
 import Booking from "../models/userBooking.js";
-import UserModel from "../models/userRegister.js";
+
 import Branch from "../models/Branch.js";
 import PaymentHistory from "../models/paymentHistory.js";
 
@@ -47,7 +47,7 @@ export const dashboard = async (req, res) => {
       {
         $lookup: {
           from: "slots",
-          localField: "slotUUID",
+          localField: "timeSlot",
           foreignField: "slotUUID",
           as: "slotInfo",
         },
@@ -230,7 +230,7 @@ export const topBranches = async (req, res) => {
     }
 
     const data = await Booking.aggregate([
-      { $match: filter },  // Apply the dynamic filter here
+      { $match: filter }, 
       {
         $group: {
           _id: "$branchUUID",
@@ -281,13 +281,14 @@ export const topSlots = async(req, res) => {
       {$match: filter},
       {
         $group: {
-          _id: "$slotUUID",
+          _id: "$timeSlot",
           total_slots: {$sum: 1}
         }
       },
       {
         $sort: {total_slots: -1}
       },
+      { $limit: 5 }, 
       {
         $lookup: {
           from: "slots",

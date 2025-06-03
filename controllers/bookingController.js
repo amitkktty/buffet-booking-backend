@@ -108,7 +108,7 @@ export const createBooking = async (req, res) => {
     location,
     bookingPurpose,
     bookingDate,
-    slotUUID,
+    timeSlot,
     adult,
     child,
     otp,
@@ -125,7 +125,7 @@ export const createBooking = async (req, res) => {
       email,
       bookingPurpose,
       bookingDate,
-      slotUUID,
+      timeSlot,
       adult,
       child,
       location,
@@ -498,6 +498,7 @@ export const createPayment = async (req, res) => {
     booking.payments.push(paymentDetails.id);
     booking.isInfoCompleted = true;
     booking.isOnline = false;
+    booking.bookingStatus = 'confirmed';
 
     await booking.save();
     res.status(201).json({

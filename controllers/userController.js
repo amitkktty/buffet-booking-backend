@@ -1,11 +1,11 @@
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import Branch from "../models/Branch.js";
 import UserModel from "../models/userRegister.js";
 import {
-  verifyCode,
-  sendVerificationCode,
+  sendResetPasswordCode,
+  verifyResetCodeAndSetPassword
 } from "../services/verficationService.js";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 
 const setCookies = (res, token) => {
   const isProduction = process.env.NODE_ENV === "production";
@@ -194,12 +194,12 @@ export const forgotPassword = async (req, res) => {
 
   try {
     if (step === "send") {
-      const sentCode = await sendVerificationCode(phone);
+      const sentCode = await sendResetPasswordCode(phone);
       return res.json({ message: "Code sent" });
     }
 
     if (step === "reset") {
-      await verifyCode({ phone, code, purpose: "resetPassword", newPassword });
+      await verifyResetCodeAndSetPassword({ phone, code, purpose: "resetPassword", newPassword });
       return res.json({ message: "Password reset successful" });
     }
 
