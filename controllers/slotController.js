@@ -6,6 +6,8 @@ export const createSlot = async (req, res) => {
   try {
     const { branchUUID } = req.params;
     const slots = req.body.slots || [req.body];
+    const days = req.body.days || 30; // default loop range
+    const baseDate = new Date();
 
     const branch = await Branch.findOne({ branchUUID });
     if (!branch) {
@@ -16,67 +18,93 @@ export const createSlot = async (req, res) => {
     }
 
     const slotsToInsert = [];
-
-    const rangeRegex = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
+    const seen = new Set();
+    const timeRangeRegex =
+      /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
 
     for (const slot of slots) {
       const {
         slotTime,
-        durationMinutes = 90,
         totalTables,
         availableTables,
         isActive = true,
+        durationMinutes = 60,
       } = slot;
 
-      if (!slotTime || totalTables == null || availableTables == null) {
-        console.warn("Skipping slot: Missing required fields", slot);
-        continue;
-      }
+      if (!slotTime || totalTables == null || availableTables == null) continue;
+      if (!timeRangeRegex.test(slotTime)) continue;
 
       const total = Number(totalTables);
       const available = Number(availableTables);
+      if (isNaN(total) || isNaN(available) || available > total) continue;
 
-      if (isNaN(total) || isNaN(available)) {
-        console.warn("Skipping slot: Invalid number format", slot);
-        continue;
+      const [, sh, sm, eh, em] = slotTime.match(timeRangeRegex).map(Number);
+      if (eh * 60 + em <= sh * 60 + sm) continue;
+
+      for (let i = 0; i < days; i++) {
+        const slotDate = new Date(baseDate);
+        slotDate.setDate(baseDate.getDate() + i);
+        slotDate.setUTCHours(0, 0, 0, 0); // Normalize time
+
+        const uniqueKey = `${slotTime}_${slotDate.toISOString().slice(0, 10)}`;
+        if (seen.has(uniqueKey)) continue;
+        seen.add(uniqueKey);
+
+        slotsToInsert.push({
+          branchUUID,
+          slotTime,
+          slotDate,
+          durationMinutes,
+          totalTables: total,
+          availableTables: available,
+          isActive,
+        });
       }
-
-      if (available > total) {
-        console.warn("Skipping slot: Available tables exceed total", slot);
-        continue;
-      }
-
-      if (!rangeRegex.test(slotTime)) {
-        console.warn("Skipping slot: Invalid time format", slot);
-        continue;
-      }
-
-      const [, sh, sm, eh, em] = slotTime.match(rangeRegex).map(Number);
-      const start = sh * 60 + sm;
-      const end = eh * 60 + em;
-      if (end <= start) {
-        console.warn("Skipping slot: End time not greater than start time", slot);
-        continue;
-      }
-
-      slotsToInsert.push({
-        branchUUID,
-        slotTime,
-        durationMinutes,
-        totalTables: total,
-        availableTables: available,
-        isActive,
-      });
     }
 
-    if (slotsToInsert.length === 0) {
+    // Prevent duplicates by checking DB
+    const keysToCheck = slotsToInsert.map((s) => ({
+      branchUUID: s.branchUUID,
+      slotDate: s.slotDate,
+      slotTime: s.slotTime,
+    }));
+
+    const existingSlots = await Slot.find({ $or: keysToCheck })
+      .select("branchUUID slotDate slotTime")
+      .lean();
+
+    const existingSet = new Set(
+      existingSlots.map(
+        (s) =>
+          s.branchUUID +
+          "_" +
+          s.slotDate.toISOString().slice(0, 10) +
+          "_" +
+          s.slotTime
+      )
+    );
+
+    const filteredSlotsToInsert = slotsToInsert.filter(
+      (s) =>
+        !existingSet.has(
+          s.branchUUID +
+            "_" +
+            s.slotDate.toISOString().slice(0, 10) +
+            "_" +
+            s.slotTime
+        )
+    );
+
+    if (filteredSlotsToInsert.length === 0) {
       return res.status(400).json({
         status: "error",
-        message: "No valid slots to insert",
+        message: "No valid or non-duplicate slots to insert",
       });
     }
 
-    const inserted = await Slot.insertMany(slotsToInsert, { ordered: false });
+    const inserted = await Slot.insertMany(filteredSlotsToInsert, {
+      ordered: false,
+    });
 
     return res.status(201).json({
       status: "success",
@@ -84,31 +112,29 @@ export const createSlot = async (req, res) => {
       data: inserted,
     });
   } catch (error) {
-    if (error.code === 11000 || error.writeErrors) {
-      const insertedCount = error.result?.nInserted || 0;
-      const duplicates = error.writeErrors?.map((e) => e.err.op.slotTime);
-      return res.status(207).json({
-        status: "error",
-        message: `Partial success. ${insertedCount} slot(s) inserted. Duplicates skipped.`,
-        data: { duplicates },
-      });
-    }
-
     res.status(500).json({
       status: "error",
       message: "Error creating slots",
-      data: error,
+      data: error.message || error,
     });
   }
 };
 
 // Get all slots for a branch
-export const getSlotsByBranch = async (req, res) => { 
+export const getSlotsByBranch = async (req, res) => {
   try {
     const { branchUUID } = req.params;
-    const filter = { branchUUID };
 
-    const slots = await Slot.find(filter).sort({ slotTime: 1 });
+    // 🔍 Check if branch exists
+    const branchExists = await Branch.findOne({ branchUUID });
+    if (!branchExists) {
+      return res.status(404).json({
+        status: "error",
+        message: "Branch not found",
+      });
+    }
+
+    const slots = await Slot.find({ branchUUID }).sort({ slotTime: 1 });
 
     return res.json({
       status: "success",
@@ -168,11 +194,10 @@ export const updateSlot = async (req, res) => {
         });
       }
 
-      const [_, sh, sm, eh, em] = updateData.slotTime.match(rangeRegex).map(Number);
-      const start = sh * 60 + sm;
-      const end = eh * 60 + em;
-
-      if (end <= start) {
+      const [, sh, sm, eh, em] = updateData.slotTime
+        .match(rangeRegex)
+        .map(Number);
+      if (eh * 60 + em <= sh * 60 + sm) {
         return res.status(400).json({
           status: "error",
           message: "slotTime end must be after start",
@@ -185,6 +210,24 @@ export const updateSlot = async (req, res) => {
       return res.status(404).json({
         status: "error",
         message: "Slot not found",
+      });
+    }
+
+    const newSlotTime = updateData.slotTime || currentSlot.slotTime;
+    const newSlotDate = updateData.slotDate || currentSlot.slotDate;
+
+    // Conflict check (prevent duplicate date+time for same branch)
+    const conflict = await Slot.findOne({
+      branchUUID: currentSlot.branchUUID,
+      slotDate: newSlotDate,
+      slotTime: newSlotTime,
+      slotUUID: { $ne: slotUUID },
+    });
+
+    if (conflict) {
+      return res.status(409).json({
+        status: "error",
+        message: "Another slot already exists with the same time and date",
       });
     }
 
@@ -205,14 +248,10 @@ export const updateSlot = async (req, res) => {
       });
     }
 
-    const updatedSlot = await Slot.findOneAndUpdate(
-      { slotUUID },
-      updateData,
-      {
-        new: true,
-        runValidators: true,
-      }
-    );
+    const updatedSlot = await Slot.findOneAndUpdate({ slotUUID }, updateData, {
+      new: true,
+      runValidators: true,
+    });
 
     return res.json({
       status: "success",
@@ -238,7 +277,7 @@ export const updateSlot = async (req, res) => {
 export const getSlotsByBranchByDate = async (req, res) => {
   try {
     const { branchUUID } = req.params;
-    const { date } = req.query;
+    const { date, bookingMode } = req.query;
 
     if (!branchUUID) {
       return res.status(400).json({ error: "branchUUID is required" });
@@ -250,26 +289,58 @@ export const getSlotsByBranchByDate = async (req, res) => {
     }
 
     const targetDate = date ? new Date(date) : new Date();
-    targetDate.setHours(0, 0, 0, 0);
+    targetDate.setUTCHours(0, 0, 0, 0);
 
     const endOfDay = new Date(targetDate);
-    endOfDay.setHours(23, 59, 59, 999);
+    endOfDay.setUTCHours(23, 59, 59, 999);
 
-    const slots = await Slot.find({
+    // Base filter
+    const query = {
       branchUUID,
+      isActive: true,
       slotDate: {
         $gte: targetDate,
         $lte: endOfDay,
       },
-    }).sort({ slotTime: 1 });
+    };
 
-    return res.status(200).json({ slots });
+    // Add dynamic $expr condition
+    // Default: exclude fully booked slots (based on total bookings)
+    let exprFilter = {
+      $lt: [
+        { $add: ["$totalOnlineBookings", "$totalOfflineBookings"] },
+        "$totalTables",
+      ],
+    };
+
+    if (bookingMode === "online") {
+      exprFilter = {
+        $lt: ["$totalOnlineBookings", "$availableTables"],
+      };
+    } else if (bookingMode === "offline") {
+      // Technically same as default, so this could be skipped
+      exprFilter = {
+        $lt: [
+          { $add: ["$totalOnlineBookings", "$totalOfflineBookings"] },
+          "$totalTables",
+        ],
+      };
+    }
+
+    if (exprFilter) {
+      query.$expr = exprFilter;
+    }
+
+    const slots = await Slot.find(query)
+      .select("-_id -__v")
+      .sort({ slotTime: 1 });
+
+    return res.status(200).json({ data: slots });
   } catch (err) {
     console.error("Error fetching slots:", err);
     return res.status(500).json({ error: "Internal server error" });
   }
 };
-
 
 // Bulk update slots for a branch
 export const bulkUpdateSlots = async (req, res) => {
@@ -277,10 +348,11 @@ export const bulkUpdateSlots = async (req, res) => {
     const { branchUUID } = req.params;
     const updateData = req.body;
 
-       if ('slotTime' in updateData) {
+    if ("slotTime" in updateData || "slotDate" in updateData) {
       return res.status(400).json({
-        status: 'error',
-        message: 'Bulk update of slotTime is not allowed due to uniqueness constraints. Update slotTime individually.',
+        status: "error",
+        message:
+          "Bulk update of slotTime or slotDate is not allowed due to uniqueness constraints. Update individually.",
       });
     }
 
@@ -334,9 +406,7 @@ export const slotBasicDetailsByBranchId = async (req, res) => {
   const { branchUUID } = req.params;
 
   try {
-    const slots = await Slot.find(
-      { branchUUID, isActive: true }
-    );
+    const slots = await Slot.find({ branchUUID, isActive: true });
 
     res.status(200).json({ success: true, data: slots });
   } catch (error) {
@@ -344,4 +414,3 @@ export const slotBasicDetailsByBranchId = async (req, res) => {
     res.status(500).json({ success: false, message: "Server Error" });
   }
 };
-
