@@ -1,5 +1,4 @@
 import Booking from "../models/userBooking.js";
-
 import Branch from "../models/Branch.js";
 import PaymentHistory from "../models/paymentHistory.js";
 
@@ -216,6 +215,206 @@ export const getUserDashboard = async (req, res) => {
   }
 };
 
+//Bhanwi
+//URL: GET /api/dashboard/branch-revenue
+//Query Params: branchUUID, month, year
+
+export const getBranchMonthlyRevenue = async (req, res) => {
+  const { branchUUID, month, year } = req.query;
+
+  if (!branchUUID || !month || !year) {
+    return res.status(400).json({ message: "Missing required query params." });
+  }
+
+  const startDate = new Date(year, month - 1, 1);
+  const endDate = new Date(year, month, 1);
+
+  const result = await PaymentHistory.aggregate([
+    {
+      $match: {
+        branchUUID,
+        status: "success",
+        paymentDate: { $gte: startDate, $lt: endDate },
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        totalRevenue: { $sum: "$paidAmount" },
+      },
+    },
+  ]);
+
+  const revenue = result[0]?.totalRevenue || 0;
+  res.json({
+    status: "success",
+    message: "Revenue for the month fetched successfully",
+    data: revenue,
+  });
+};
+
+//  Bookings Summary API
+// URL: GET /api/dashboard/booking-summary
+// Query Params: branchUUID, month, year
+export const getBookingSummary = async (req, res) => {
+  const { branchUUID, month, year } = req.query;
+  if (!branchUUID || !month || !year)
+    return res.status(400).json({ message: "Missing params" });
+
+  const startDate = new Date(year, month - 1, 1);
+  const endDate = new Date(year, month, 1);
+
+  const statusCounts = await Booking.aggregate([
+    {
+      $match: {
+        branchUUID,
+        createdAt: { $gte: startDate, $lt: endDate },
+      },
+    },
+    {
+      $group: {
+        _id: "$bookingStatus",
+        count: { $sum: 1 },
+      },
+    },
+  ]);
+
+  const total = statusCounts.reduce((acc, s) => acc + s.count, 0);
+
+  const summary = statusCounts.reduce(
+    (acc, s) => {
+      acc[s._id] = s.count;
+      return acc;
+    },
+    { totalBookings: total }
+  );
+
+  res.json(summary);
+};
+
+// Guest Metrics API
+// URL: GET /api/dashboard/guest-metrics
+// Query Params: branchUUID, month, year
+export const getGuestMetrics = async (req, res) => {
+  const { branchUUID, month, year } = req.query;
+  const startDate = new Date(year, month - 1, 1);
+  const endDate = new Date(year, month, 1);
+
+  const result = await Booking.aggregate([
+    {
+      $match: {
+        branchUUID,
+        createdAt: { $gte: startDate, $lt: endDate },
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        totalAdults: { $sum: "$adult" },
+        totalChildren: { $sum: "$child" },
+        bookingCount: { $sum: 1 },
+      },
+    },
+  ]);
+
+  const data = result[0] || {
+    totalAdults: 0,
+    totalChildren: 0,
+    bookingCount: 0,
+  };
+
+  const avgGroupSize = data.bookingCount
+    ? Math.round((data.totalAdults + data.totalChildren) / data.bookingCount)
+    : 0;
+
+  res.json({
+    totalAdults: data.totalAdults,
+    totalChildren: data.totalChildren,
+    avgGroupSize,
+  });
+};
+
+// Payment Mode Split API
+// URL: GET /api/dashboard/payment-mode
+// Query Params: branchUUID, month, year
+export const getPaymentModeSplit = async (req, res) => {
+  const { branchUUID, month, year } = req.query;
+  const startDate = new Date(year, month - 1, 1);
+  const endDate = new Date(year, month, 1);
+
+  const result = await PaymentHistory.aggregate([
+    {
+      $match: {
+        branchUUID,
+        status: "success",
+        paymentDate: { $gte: startDate, $lt: endDate },
+      },
+    },
+    {
+      $group: {
+        _id: "$isOnline",
+        total: { $sum: "$paidAmount" },
+      },
+    },
+  ]);
+
+  const data = { online: 0, offline: 0 };
+  result.forEach((r) => {
+    if (r._id === true) data.online = r.total;
+    else data.offline = r.total;
+  });
+
+  res.json(data);
+};
+
+// Upcoming Bookings API
+// URL: GET /api/dashboard/upcoming-bookings
+// Query Params: branchUUID
+export const getUpcomingBookings = async (req, res) => {
+  const { branchUUID } = req.query;
+
+  const today = new Date();
+
+  const bookings = await Booking.find({
+    branchUUID,
+    bookingDate: { $gte: today },
+    bookingStatus: "confirmed",
+  })
+    .sort({ bookingDate: 1 })
+    .limit(10)
+    .select("name phone bookingDate adult child");
+
+  res.json(bookings);
+};
+
+// Daily Revenue Breakdown API
+// URL: GET /api/dashboard/daily-revenue
+// Query Params: branchUUID, month, year
+export const getDailyRevenue = async (req, res) => {
+  const { branchUUID, month, year } = req.query;
+
+  const startDate = new Date(year, month - 1, 1);
+  const endDate = new Date(year, month, 1);
+
+  const result = await PaymentHistory.aggregate([
+    {
+      $match: {
+        branchUUID,
+        status: "success",
+        paymentDate: { $gte: startDate, $lt: endDate },
+      },
+    },
+    {
+      $group: {
+        _id: { $dayOfMonth: "$paymentDate" },
+        total: { $sum: "$paidAmount" },
+      },
+    },
+    { $sort: { _id: 1 } },
+  ]);
+
+  res.json(result.map((r) => ({ day: r._id, revenue: r.total })));
+};
 
 
 export const topBranches = async (req, res) => {

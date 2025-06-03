@@ -8,6 +8,8 @@ import path from "path";
 // CREATE a new branch (super admin only)
 export const createBranch = async (req, res) => {
   try {
+    console.log("Full request body:", req.body);
+
     const {
       name,
       authorizedPerson,
@@ -23,10 +25,23 @@ export const createBranch = async (req, res) => {
       razorpayKey,
       razorpaySecret,
       slots,
-      days
+      days,
     } = req.body;
+    console.log("razorpayKey received:", razorpayKey);
+    console.log("razorpaySecret received:", razorpaySecret);
 
-    const slotData = JSON.parse(slots);
+    let slotData = [];
+    if (slots) {
+      try {
+        slotData = JSON.parse(slots);
+      } catch (e) {
+        return res.status(400).json({
+          status: "error",
+          message: "Invalid slots JSON",
+        });
+      }
+    }
+
     const existingBranch = await Branch.findOne({ email });
     if (existingBranch) {
       return res.status(400).json({
@@ -68,7 +83,8 @@ export const createBranch = async (req, res) => {
     const seen = new Set();
     const baseDate = new Date(); // today
 
-    const timeRangeRegex = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
+    const timeRangeRegex =
+      /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
 
     for (const slot of slotData) {
       const {
@@ -122,7 +138,9 @@ export const createBranch = async (req, res) => {
     // Find existing slots matching branchUUID + slotDate + slotTime
     const existingSlots = await Slot.find({
       $or: keysToCheck,
-    }).select("branchUUID slotDate slotTime").lean();
+    })
+      .select("branchUUID slotDate slotTime")
+      .lean();
 
     const existingSet = new Set(
       existingSlots.map(
@@ -139,7 +157,11 @@ export const createBranch = async (req, res) => {
     const filteredSlotsToCreate = slotsToCreate.filter(
       (s) =>
         !existingSet.has(
-          s.branchUUID + "_" + s.slotDate.toISOString().slice(0, 10) + "_" + s.slotTime
+          s.branchUUID +
+            "_" +
+            s.slotDate.toISOString().slice(0, 10) +
+            "_" +
+            s.slotTime
         )
     );
 
@@ -168,7 +190,6 @@ export const createBranch = async (req, res) => {
   }
 };
 
-
 export const updateBranchAllDetails = async (req, res) => {
   try {
     const { branchUUID } = req.params;
@@ -185,6 +206,12 @@ export const updateBranchAllDetails = async (req, res) => {
     // Handle optional file upload
     if (req.file) {
       updates.displayPhoto = `/uploads/${req.file.filename}`;
+    }
+    if (req.file && branch.displayPhoto) {
+      const oldPhotoPath = path.join(process.cwd(), branch.displayPhoto);
+      fs.unlink(oldPhotoPath, (err) => {
+        if (err) console.warn("Failed to delete old photo:", err);
+      });
     }
 
     // Only update the fields that are present and non-empty
@@ -203,6 +230,7 @@ export const updateBranchAllDetails = async (req, res) => {
       "razorpayKey",
       "razorpaySecret",
       "displayPhoto",
+      "isActive",
     ];
 
     allowedFields.forEach((field) => {
@@ -379,9 +407,13 @@ export const updateBranchInfo = async (req, res) => {
   }
 };
 
+//get all branches with inactive:true
 export const getAllBranchesBasicInfo = async (req, res) => {
   try {
-    const branches = await Branch.find({}, "branchUUID name contact");
+    const branches = await Branch.find(
+      { isActive: true },
+      "branchUUID name contact"
+    );
     res.status(200).json({
       status: "success",
       message: "Basic branch info fetched",
@@ -398,15 +430,17 @@ export const getAllBranchesBasicInfo = async (req, res) => {
 
 export const uploadBranchPhoto = async (req, res) => {
   try {
-    const branchAdmin = await Branch.findById(req.params.id);
-    if (!branchAdmin) return res.status(404).send("Branch not found");
+    const branch = await Branch.findOne({
+      branchUUID: req.params.branchUUID,
+    });
+    if (!branch) return res.status(404).send("Branch not found");
 
-    branchAdmin.displayPhoto = `/uploads/${req.file.filename}`;
-    await branchAdmin.save();
+    branch.displayPhoto = `/uploads/${req.file.filename}`;
+    await branch.save();
 
     res.json({
       message: "Photo uploaded successfully",
-      path: branchAdmin.displayPhoto,
+      path: branch.displayPhoto,
     });
   } catch (err) {
     res.status(500).send(err.message);
