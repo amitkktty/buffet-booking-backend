@@ -4,12 +4,12 @@ import PaymentHistory from "../models/paymentHistory.js";
 
 // piechart data
 export const piechart = async (req, res) => {
-  const user = req.user;
+  // const user = req.user;
   const filter = { isInfoCompleted: true };
 
-  if (user.role === "branch") {
-    filter.branchUUID = user.id;
-  }
+  // if (user.role === "branch") {
+  //   filter.branchUUID = user.id;
+  // }
 
   try {
     const bookings = await Booking.find(filter);
