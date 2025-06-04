@@ -65,7 +65,6 @@ export const dashboard = async (req, res) => {
   try {
     let filter = { isInfoCompleted: true };
 
-  
     if (startDate && endDate) {
       const start = new Date(`${startDate} 00:00:00`);
       const end = new Date(`${endDate} 23:59:59`);
@@ -77,8 +76,7 @@ export const dashboard = async (req, res) => {
       filter.branchUUID = user.id;
     }
 
-
-  // total booking
+    // total booking
     const bookings = await Booking.find(filter);
     const totalBookings = bookings.length;
 
@@ -210,7 +208,6 @@ export const dashboard = async (req, res) => {
   }
 };
 
-
 // user dashboard
 export const getUserDashboard = async (req, res) => {
   try {
@@ -218,14 +215,12 @@ export const getUserDashboard = async (req, res) => {
 
     const bookings = await Booking.find({ userId, isInfoCompleted: true });
 
-
     const totalBookings = bookings.length;
 
     const recentBooking = await Booking.findOne({
       userId,
       isInfoCompleted: true,
     }).sort({ createdAt: -1 });
-
 
     let branchName = null;
 
@@ -469,7 +464,6 @@ export const getDailyRevenue = async (req, res) => {
   res.json(result.map((r) => ({ day: r._id, revenue: r.total })));
 };
 
-
 export const topBranches = async (req, res) => {
   try {
     const { startDate, endDate } = req.query;
@@ -479,7 +473,7 @@ export const topBranches = async (req, res) => {
     if (startDate && endDate) {
       const start = new Date(`${startDate} 00:00:00`);
       const end = new Date(`${endDate} 23:59:59`);
-      filter.bookDate = { $gte: start, $lte: end }; 
+      filter.bookDate = { $gte: start, $lte: end };
     }
 
     const topBranchName = await Booking.aggregate([
@@ -487,29 +481,30 @@ export const topBranches = async (req, res) => {
       {
         $group: {
           _id: "$branchUUID",
-          total_bookings: { $sum: 1 }
-        }
+          total_bookings: { $sum: 1 },
+        },
       },
       {
-        $sort: { total_bookings: -1 }
+        $sort: { total_bookings: -1 },
       },
       {
         $lookup: {
           from: "branches",
           localField: "_id",
-          as: "branchDetails"
-        }
+          foreignField: "branchUUID",
+          as: "branchDetails",
+        },
       },
       {
-        $unwind: "$branchDetails"
+        $unwind: "$branchDetails",
       },
       {
         $project: {
           _id: 0,
           branch_name: "$branchDetails.name",
-          total_bookings: 1
-        }
-      }
+          total_bookings: 1,
+        },
+      },
     ]);
 
     res.status(200).json({
@@ -560,5 +555,143 @@ export const topSlots = async (req, res) => {
   }
 };
 
+
+export const getMonthlyBookings = async (req, res) => {
+  try {
+    const { role, branchUUID, year } = req.query;
+
+    // Validate role
+    if (role !== "admin" && role !== "branch") {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    // Use current year if not provided
+    const selectedYear = parseInt(year) || new Date().getFullYear();
+
+    // Base match condition
+    let matchStage = {
+      bookingDate: { $ne: null },
+      bookingStatus: "confirmed",
+    };
+
+    // Restrict to branch if branch role
+    if (role === "branch") {
+      if (!branchUUID) {
+        return res.status(400).json({ message: "Branch ID is required for branch role" });
+      }
+      matchStage.branchUUID = branchUUID;
+    }
+
+    // Admin with specific branch
+    if (role === "admin" && branchUUID) {
+      matchStage.branchUUID = branchUUID;
+    }
+
+    const bookings = await Booking.aggregate([
+      {
+        $addFields: {
+          bookingYear: { $year: "$bookingDate" },
+          bookingMonth: { $month: "$bookingDate" },
+        },
+      },
+      {
+        $match: {
+          ...matchStage,
+          bookingYear: selectedYear,
+        },
+      },
+      {
+        $group: {
+          _id: "$bookingMonth",
+          bookings: { $sum: 1 },
+        },
+      },
+      { $sort: { _id: 1 } },
+    ]);
+
+    // Format: month as number (1-12), no year
+    const formatted = bookings.map((item) => ({
+      month: item._id, // month number (1-12)
+      bookings: item.bookings,
+    }));
+
+    res.status(200).json({ data: formatted });
+  } catch (err) {
+    console.error("Error fetching monthly bookings:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
+
+export const getMonthlyRevenue = async (req, res) => {
+  try {
+    const { role, branchUUID, year } = req.query;
+
+    // Allow only admin and branch roles
+    if (role !== "admin" && role !== "branch") {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    const selectedYear = parseInt(year) || new Date().getFullYear();
+
+    // Build match stage based on role and branch
+    let matchStage = {};
+    if (role === "branch" && branchUUID) {
+      matchStage.branchUUID = branchUUID;
+    }
+    if (role === "admin" && branchUUID) {
+      matchStage.branchUUID = branchUUID;
+    }
+    // Admin with no branchUUID => matchStage stays empty (all branches)
+
+    const revenue = await PaymentHistory.aggregate([
+      { $match: matchStage },
+
+      // Lookup bookings
+      {
+        $lookup: {
+          from: "bookings",
+          localField: "bookingId",
+          foreignField: "id", // using your custom ID field, not _id
+          as: "bookingInfo",
+        },
+      },
+      { $unwind: "$bookingInfo" },
+
+      // Extract year and month, and filter by confirmed bookings + selected year
+      {
+        $addFields: {
+          paymentYear: { $year: "$paymentDate" },
+          paymentMonth: { $month: "$paymentDate" },
+        },
+      },
+      {
+        $match: {
+          "bookingInfo.bookingStatus": "confirmed",
+          paymentYear: selectedYear,
+        },
+      },
+
+      // Group by month
+      {
+        $group: {
+          _id: "$paymentMonth", // 1-based month number
+          totalRevenue: { $sum: "$paidAmount" },
+        },
+      },
+      { $sort: { _id: 1 } },
+    ]);
+
+    // Format response: only month number and revenue, no year
+    const formatted = revenue.map((item) => ({
+      month: item._id,          // 1–12
+      revenue: item.totalRevenue,
+    }));
+
+    res.status(200).json({ data: formatted });
+  } catch (err) {
+    console.error("Error fetching monthly revenue:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+};
 
 

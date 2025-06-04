@@ -1,5 +1,4 @@
 import mongoose from 'mongoose';
-import bcrypt from 'bcryptjs';
 
 const branchSecretSchema = new mongoose.Schema({
   branchUUID:  {
@@ -19,5 +18,13 @@ const branchSecretSchema = new mongoose.Schema({
   // whatsappToken, smtpPassword, etc.
 },  { timestamps: true });
 
-
+// Clean up API responses
+branchSecretSchema.set("toJSON", {
+  transform: function (doc, ret) {
+    // ret.id = ret._id;
+    delete ret._id;
+    delete ret.__v;
+    return ret;
+  },
+});
 export default mongoose.model('BranchSecret', branchSecretSchema);
