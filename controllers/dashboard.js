@@ -2,11 +2,65 @@ import Booking from "../models/userBooking.js";
 import Branch from "../models/Branch.js";
 import PaymentHistory from "../models/paymentHistory.js";
 
+// piechart data
+export const piechart = async (req, res) => {
+  // const user = req.user;
+  const filter = { isInfoCompleted: true };
+
+  // if (user.role === "branch") {
+  //   filter.branchUUID = user.id;
+  // }
+
+  try {
+    const bookings = await Booking.find(filter);
+    if (!bookings.length) {
+      return res.status(404).json({ message: "No bookings found" });
+    }
+    const statusCount = {
+      confirmed: 0,
+      pending: 0,
+      rejected: 0,
+      transferRequested: 0,
+    };
+
+    bookings.forEach((booking) => {
+      const status = booking.bookingStatus?.toLowerCase();
+      if (status === "confirmed") statusCount.confirmed++;
+      else if (status === "pending") statusCount.pending++;
+      else if (status === "rejected") statusCount.rejected++;
+      else if (status === "transfer requested") statusCount.transferRequested++;
+    });
+    const total = bookings.length;
+    const statusPercentage = {
+      confirmed: ((statusCount.confirmed / total) * 100).toFixed(2),
+      pending: ((statusCount.pending / total) * 100).toFixed(2),
+      rejected: ((statusCount.rejected / total) * 100).toFixed(2),
+      transferRequested: ((statusCount.transferRequested / total) * 100).toFixed(2),
+    };
+
+    res.status(200).json({
+      totalBookings: total,
+      statusPercentage,
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      message: "Error fetching piechart data",
+      error: error.message,
+    });
+  }
+};
+
+
+
+
+
 // admin and branch dashboard
 export const dashboard = async (req, res) => {
   const { startDate, endDate } = req.query;
   const { branchUUID } = req.params;
   const user = req.user;
+  
 
   try {
     let filter = { isInfoCompleted: true };
@@ -422,8 +476,8 @@ export const topBranches = async (req, res) => {
       filter.bookDate = { $gte: start, $lte: end };
     }
 
-    const data = await Booking.aggregate([
-      { $match: filter },
+    const topBranchName = await Booking.aggregate([
+      { $match: filter }, 
       {
         $group: {
           _id: "$branchUUID",
@@ -453,59 +507,62 @@ export const topBranches = async (req, res) => {
       },
     ]);
 
-    res.status(200).json(data);
+    res.status(200).json({
+      data: topBranchName});
   } catch (err) {
     res.status(500).json({ error: "MongoDB aggregation error", err });
   }
 };
 
-export const topSlots = async (req, res) => {
+export const topSlots = async(req, res) => {
   try {
-    const { startDate, endDate } = req.query;
+    const {startDate, endDate} = req.query;
     const filter = {};
 
-    if (startDate && endDate) {
+   if (startDate && endDate) {
       const start = new Date(`${startDate} 00:00:00`);
       const end = new Date(`${endDate} 23:59:59`);
-      filter.bookDate = { $gte: start, $lte: end };
+      filter.bookDate = { $gte: start, $lte: end }; 
     }
 
-    const data = await Booking.aggregate([
-      { $match: filter },
+    const topSlotUtilization = await Booking.aggregate([
+      {$match: filter},
       {
         $group: {
           _id: "$timeSlot",
-          total_slots: { $sum: 1 },
-        },
+          total_slots: {$sum: 1}
+        }
       },
       {
-        $sort: { total_slots: -1 },
+        $sort: {total_slots: -1}
       },
-      { $limit: 5 },
+      { $limit: 5 }, 
       {
         $lookup: {
           from: "slots",
           localField: "_id",
           foreignField: "slotUUID",
-          as: "slotDetails",
+          as: "slotDetails"
         },
       },
       {
-        $unwind: "$slotDetails",
+        $unwind: "$slotDetails"
       },
       {
         $project: {
           _id: 0,
           slot_name: "$slotDetails.slotTime",
-          total_slots: 1,
-        },
-      },
+          total_slots: 1
+        }
+      }
     ]);
-    res.status(200).json(data);
-  } catch (error) {
-    res.status(500).json({ message: "slots error", error: error.message });
+    res.status(200).json({data: topSlotUtilization});
   }
-};
+  catch (error) {
+    res.status(500).json({message: "slots error", error: error.message});
+
+  }
+}
 
 export const getMonthlyBookings = async (req, res) => {
   try {

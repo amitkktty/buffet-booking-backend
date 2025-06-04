@@ -8,10 +8,6 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       default: () => `SB-${uuidv4()}`,
     },
-    socketId: {
-      type: String,
-      default: "",
-    },
     branchUUID: {
       type: String,
       default: "",
