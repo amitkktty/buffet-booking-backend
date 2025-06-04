@@ -10,11 +10,12 @@ import { authorize } from "../middleware/authorize.js";
 
 const router = express.Router();
 
+// pallavi dashboard routes
 router.get('/dashboard/:branchUUID', authenticate, authorize(["admin", "branch"]), dashboard);
 router.get('/userdashboard/:userId', authenticate, authorize(["user"]), getUserDashboard);
 router.get('/topbranches',authenticate, authorize(["admin", "branch"]), topBranches);
 router.get('/topslots', authenticate, authorize(["admin", "branch"]), topSlots);
-router.get('/piechartData', authorize(["admin", "branch"]), piechart);
+router.get('/piechartData',authenticate, authorize(["admin", "branch"]), piechart);
 //Bhanwi  Branch Admin Dashboard APIs
 router.get("/branch-revenue", getBranchMonthlyRevenue);
 router.get("/booking-summary", getBookingSummary);
