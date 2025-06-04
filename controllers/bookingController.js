@@ -12,6 +12,7 @@ import {
   branchSockets,
   emitSlotUpdate,
   getIO,
+  notifyAllAdmins,
   notifyBranchSockets,
   notifyUserSockets,
   userSockets,
