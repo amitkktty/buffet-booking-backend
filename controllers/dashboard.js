@@ -497,7 +497,6 @@ export const topBranches = async (req, res) => {
         $lookup: {
           from: "branches",
           localField: "_id",
-          foreignField: "branchUUID",
           as: "branchDetails"
         }
       },
@@ -520,54 +519,46 @@ export const topBranches = async (req, res) => {
   }
 };
 
-export const topSlots = async(req, res) => {
-  try {
-    const {startDate, endDate} = req.query;
-    const filter = {};
 
-   if (startDate && endDate) {
+export const topSlots = async (req, res) => {
+  try {
+    const { startDate, endDate } = req.query;
+
+    // Build filter object
+    const filter = { isInfoCompleted: true };
+
+    if (startDate && endDate) {
       const start = new Date(`${startDate} 00:00:00`);
       const end = new Date(`${endDate} 23:59:59`);
-      filter.bookDate = { $gte: start, $lte: end }; 
+      filter.bookDate = { $gte: start, $lte: end };
     }
 
-    const topSlotUtilization = await Booking.aggregate([
-      {$match: filter},
-      {
-        $group: {
-          _id: "$timeSlot",
-          total_slots: {$sum: 1}
-        }
-      },
-      {
-        $sort: {total_slots: -1}
-      },
-      { $limit: 5 }, 
-      {
-        $lookup: {
-          from: "slots",
-          localField: "_id",
-          foreignField: "slotUUID",
-          as: "slotDetails"
-        },
-      },
-      {
-        $unwind: "$slotDetails"
-      },
+    // Aggregation to get top 5 timeSlots
+    const topTimeSlots = await Booking.aggregate([
+      { $match: filter },
+      { $group: { _id: "$timeSlot", count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: 5 },
       {
         $project: {
           _id: 0,
-          slot_name: "$slotDetails.slotTime",
-          total_slots: 1
-        }
-      }
+          timeSlot: "$_id",
+          totalBookings: "$count",
+        },
+      },
     ]);
-    res.status(200).json({data: topSlotUtilization});
-  }
-  catch (error) {
-    res.status(500).json({message: "slots error", error: error.message});
 
+    res.status(200).json({
+      success: true,
+      topSlots: topTimeSlots,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "Failed to fetch top time slots",
+      error: error.message,
+    });
   }
-}
+};
+
 
 
