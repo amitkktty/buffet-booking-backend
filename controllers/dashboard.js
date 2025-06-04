@@ -2,6 +2,59 @@ import Booking from "../models/userBooking.js";
 import Branch from "../models/Branch.js";
 import PaymentHistory from "../models/paymentHistory.js";
 
+// piechart data
+export const piechart = async (req, res) => {
+  const user = req.user;
+  const filter = { isInfoCompleted: true };
+
+  if (user.role === "branch") {
+    filter.branchUUID = user.id;
+  }
+
+  try {
+    const bookings = await Booking.find(filter);
+    if (!bookings.length) {
+      return res.status(404).json({ message: "No bookings found" });
+    }
+    const statusCount = {
+      confirmed: 0,
+      pending: 0,
+      rejected: 0,
+      transferRequested: 0,
+    };
+
+    bookings.forEach((booking) => {
+      const status = booking.bookingStatus?.toLowerCase();
+      if (status === "confirmed") statusCount.confirmed++;
+      else if (status === "pending") statusCount.pending++;
+      else if (status === "rejected") statusCount.rejected++;
+      else if (status === "transfer requested") statusCount.transferRequested++;
+    });
+    const total = bookings.length;
+    const statusPercentage = {
+      confirmed: ((statusCount.confirmed / total) * 100).toFixed(2),
+      pending: ((statusCount.pending / total) * 100).toFixed(2),
+      rejected: ((statusCount.rejected / total) * 100).toFixed(2),
+      transferRequested: ((statusCount.transferRequested / total) * 100).toFixed(2),
+    };
+
+    res.status(200).json({
+      totalBookings: total,
+      statusPercentage,
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      message: "Error fetching piechart data",
+      error: error.message,
+    });
+  }
+};
+
+
+
+
+
 // admin and branch dashboard
 export const dashboard = async (req, res) => {
   const { startDate, endDate } = req.query;
