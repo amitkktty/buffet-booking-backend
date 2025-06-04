@@ -168,12 +168,14 @@ export const getAllBooking = async (req, res) => {
   const limitNum = parseInt(limit);
   const filter = {};
   let isFilterApplied = false;
+  const isUniqueLead = true;
 
   if (isLead) {
     filter.isInfoCompleted = false;
   } else {
     filter.isInfoCompleted = true;
   }
+
   if (startDate && endDate) {
     const start = new Date(`${startDate} 00:00:00`);
     const end = new Date(`${endDate} 23:59:59`);
@@ -184,6 +186,7 @@ export const getAllBooking = async (req, res) => {
     }
     isFilterApplied = true;
   }
+
   if (year) {
     const yearStart = new Date(`${year}-01-01 00:00:00`);
     const yearEnd = new Date(`${year}-12-31 23:59:59`);
@@ -194,6 +197,7 @@ export const getAllBooking = async (req, res) => {
     }
     isFilterApplied = true;
   }
+
   if (search) {
     filter.$or = [
       { name: { $regex: search, $options: "i" } },
@@ -202,6 +206,7 @@ export const getAllBooking = async (req, res) => {
     ];
     isFilterApplied = true;
   }
+
   if (source && !isLead) {
     if (source === "online") {
       filter.isOnline = true;
@@ -212,10 +217,12 @@ export const getAllBooking = async (req, res) => {
       isFilterApplied = true;
     }
   }
+
   if (bookingStatus && !isLead) {
     filter.bookingStatus = bookingStatus;
     isFilterApplied = true;
   }
+
   if (bookingMode && !isLead) {
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
@@ -235,11 +242,54 @@ export const getAllBooking = async (req, res) => {
   if (userId && !isLead) {
     filter.userId = userId;
   }
+
   if (branchUUID) {
     filter.branchUUID = branchUUID;
   }
+
   try {
     const sortKey = isLead ? "bookDate" : "bookingDate";
+
+    // ✅ Return only unique phone leads if isLead + isUniqueLead are true
+    if (isLead && isUniqueLead) {
+      const uniqueLeads = await Booking.aggregate([
+        { $match: filter },
+        { $sort: { [sortKey]: -1 } },
+        {
+          $group: {
+            _id: "$phone",
+            doc: { $first: "$$ROOT" },
+          },
+        },
+        { $replaceRoot: { newRoot: "$doc" } },
+        { $skip: (pageNum - 1) * limitNum },
+        { $limit: limitNum },
+      ]);
+
+      const totalCount = await Booking.aggregate([
+        { $match: filter },
+        {
+          $group: {
+            _id: "$phone",
+          },
+        },
+        { $count: "total" },
+      ]);
+
+      const totalBookings = totalCount[0]?.total || 0;
+
+      res.status(200).json({
+        message: "Unique leads fetched successfully",
+        data: uniqueLeads,
+        totalBookings,
+        currentPage: pageNum,
+        totalPages: Math.ceil(totalBookings / limitNum),
+        isFilterApplied,
+      });
+      return; // Important to exit here
+    }
+
+    // 👇 Original logic (no changes)
     const bookings = await Booking.find(filter)
       .sort({ [sortKey]: -1 })
       .skip((pageNum - 1) * limitNum)
@@ -257,7 +307,7 @@ export const getAllBooking = async (req, res) => {
         };
       })
     );
-  
+
     const totalBookings = await Booking.countDocuments(filter);
     const dateField = isLead ? "$bookDate" : "$bookingDate";
     const minMax = await Booking.aggregate([
@@ -281,7 +331,6 @@ export const getAllBooking = async (req, res) => {
       totalBookings,
       currentPage: pageNum,
       totalPages: Math.ceil(totalBookings / limitNum),
-
       isFilterApplied,
       minYear,
       maxYear,
@@ -293,6 +342,7 @@ export const getAllBooking = async (req, res) => {
     });
   }
 };
+
 
 // get booking by ID
 export const getBookingById = async (req, res) => {
