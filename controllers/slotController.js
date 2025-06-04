@@ -6,8 +6,11 @@ export const createSlot = async (req, res) => {
   try {
     const { branchUUID } = req.params;
     const slots = req.body.slots || [req.body];
-    const days = req.body.days || 30; // default loop range
-    const baseDate = new Date();
+    const days = req.body.days || 30;
+    const baseDate = req.body.startDate
+      ? new Date(req.body.startDate)
+      : new Date();
+    baseDate.setUTCHours(0, 0, 0, 0);
 
     const branch = await Branch.findOne({ branchUUID });
     if (!branch) {
@@ -19,10 +22,11 @@ export const createSlot = async (req, res) => {
 
     const slotsToInsert = [];
     const seen = new Set();
-    const timeRangeRegex =
-      /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
+    const validationErrors = [];
+    const timeRangeRegex = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
 
-    for (const slot of slots) {
+    for (let index = 0; index < slots.length; index++) {
+      const slot = slots[index];
       const {
         slotTime,
         totalTables,
@@ -31,20 +35,38 @@ export const createSlot = async (req, res) => {
         durationMinutes = 60,
       } = slot;
 
-      if (!slotTime || totalTables == null || availableTables == null) continue;
-      if (!timeRangeRegex.test(slotTime)) continue;
+      const error = { index, errors: [] };
+
+      if (!slotTime) error.errors.push("Missing 'slotTime'");
+      if (totalTables == null) error.errors.push("Missing 'totalTables'");
+      if (availableTables == null) error.errors.push("Missing 'availableTables'");
+      if (slotTime && !timeRangeRegex.test(slotTime)) {
+        error.errors.push("Invalid 'slotTime' format, expected HH:MM-HH:MM");
+      }
 
       const total = Number(totalTables);
       const available = Number(availableTables);
-      if (isNaN(total) || isNaN(available) || available > total) continue;
 
-      const [, sh, sm, eh, em] = slotTime.match(timeRangeRegex).map(Number);
-      if (eh * 60 + em <= sh * 60 + sm) continue;
+      if (!isNaN(total) && !isNaN(available) && available > total) {
+        error.errors.push("'availableTables' cannot be greater than 'totalTables'");
+      }
+
+      if (slotTime && timeRangeRegex.test(slotTime)) {
+        const [, sh, sm, eh, em] = slotTime.match(timeRangeRegex).map(Number);
+        if (eh * 60 + em <= sh * 60 + sm) {
+          error.errors.push("'slotTime' end must be after start");
+        }
+      }
+
+      if (error.errors.length > 0) {
+        validationErrors.push(error);
+        continue;
+      }
 
       for (let i = 0; i < days; i++) {
         const slotDate = new Date(baseDate);
         slotDate.setDate(baseDate.getDate() + i);
-        slotDate.setUTCHours(0, 0, 0, 0); // Normalize time
+        slotDate.setUTCHours(0, 0, 0, 0);
 
         const uniqueKey = `${slotTime}_${slotDate.toISOString().slice(0, 10)}`;
         if (seen.has(uniqueKey)) continue;
@@ -62,7 +84,14 @@ export const createSlot = async (req, res) => {
       }
     }
 
-    // Prevent duplicates by checking DB
+    if (validationErrors.length > 0) {
+      return res.status(400).json({
+        status: "error",
+        message: "One or more slots failed validation",
+        validationErrors,
+      });
+    }
+
     const keysToCheck = slotsToInsert.map((s) => ({
       branchUUID: s.branchUUID,
       slotDate: s.slotDate,
