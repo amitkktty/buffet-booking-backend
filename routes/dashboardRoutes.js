@@ -38,8 +38,8 @@ router.get(
   authorize(["admin", "branch"]),
   piechart
 );
-router.get("/topbranches", authenticate, topBranches);
-router.get("/topslots", authenticate, topSlots);
+router.get("/topbranches", authenticate, authorize(["admin"]), topBranches);
+router.get("/topslots", authenticate, authorize(["admin", "branch"]), topSlots);
 
 
 
