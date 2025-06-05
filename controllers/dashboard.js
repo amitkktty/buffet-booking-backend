@@ -535,10 +535,16 @@ export const topBranches = async (req, res) => {
 export const topSlots = async (req, res) => {
   try {
     const { startDate, endDate } = req.query;
+    const user = req.user;
 
-    // Build filter object
+
+
+
     const filter = { isInfoCompleted: true };
-
+if(user.role==="branch")
+{
+  filter.branchUUID= user.id;
+}
     if (startDate && endDate) {
       const start = new Date(`${startDate} 00:00:00`);
       const end = new Date(`${endDate} 23:59:59`);
