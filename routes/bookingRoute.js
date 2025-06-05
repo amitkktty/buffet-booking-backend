@@ -23,7 +23,7 @@ router.get('/', authenticate,  getAllBooking);
 router.get('/branch-booking/:id', authenticate, authorize(["admin", "branch"]), getBookingsByBranch);
 router.get('/:id', authenticate, getBookingById);
 router.delete('/:id',authenticate, authorize(["admin", "branch"]), deleteBooking);
-router.put('/update/:id', authenticate, authorize(["admin", "branch"]), updateBooking);
+router.put('/update/:id', authenticate, updateBooking);
 router.post('/confirm/:id', authenticate,authorize(["admin", "branch"]), bookingConfirmation);
 router.post('/payment/create/:bookingId', createPayment);
 router.post('/payments/:bookingId', authenticate, addDuePaymentByBookingId);
