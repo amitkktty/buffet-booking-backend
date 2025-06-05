@@ -12,24 +12,18 @@ const setCookies = (res, token) => {
 
   res.cookie("reqToken", token, {
     httpOnly: false,
-    secure: isProduction, // true in prod, false in dev
-    sameSite: isProduction ? "None" : "Lax", // None in prod for cross-site cookies
-    maxAge: 2 *60*24* 60 * 1000, // 2 days
+    secure: isProduction, 
+    sameSite: isProduction ? "None" : "Lax", 
+    maxAge: 2 *60*24* 60 * 1000,
   });
 };
 
-
-
-// user registration
 export const registerUser = async (req, res) => {
   try {
     const { name, phone, password } = req.body;
-
     const existingUser = await UserModel.findOne({ phone });
     if (existingUser)
       return res.status(400).json({ message: "Phone already registered" });
-
-    // If user didn't provide password, generate a random one
     let plainPassword = password;
     if (!plainPassword) {
       plainPassword = `Pass-${Math.random().toString(36).slice(-4)}`;
@@ -53,7 +47,7 @@ export const registerUser = async (req, res) => {
     res.status(201).json({
       message: "User registered successfully",
       user: newUser,
-      generatedPassword: password ? undefined : plainPassword,
+      // generatedPassword: password ? undefined : plainPassword,
     });
   } catch (error) {
     res
@@ -62,7 +56,7 @@ export const registerUser = async (req, res) => {
   }
 };
 
-// login user
+
 export const loginUser = async (req, res) => {
   const { phone, password } = req.body;
 
@@ -104,6 +98,7 @@ export const loginUser = async (req, res) => {
         const payload = {
           id: branch.branchUUID,
           role: branch.role || "branch",
+          isActive: branch.isActive
         };
         const token = jwt.sign(payload, process.env.SECRET_KEY, {
           expiresIn: "2d",
@@ -132,6 +127,7 @@ export const loginUser = async (req, res) => {
   }
 };
 
+
 export const getprofile = async (req, res) => {
   const { id } = req.params;
   try {
@@ -158,7 +154,6 @@ export const getprofile = async (req, res) => {
     }
 
     let branch = await Branch.findOne({ branchUUID: id });
-  
     if (branch) {
       res.status(200).json({
         message: "Branch Profile details",
@@ -189,7 +184,7 @@ export const getprofile = async (req, res) => {
   }
 };
 
-// forgot password
+
 export const forgotPassword = async (req, res) => {
   const { phone, step, code, newPassword } = req.body;
 
@@ -210,7 +205,7 @@ export const forgotPassword = async (req, res) => {
   }
 };
 
-// update user
+
 export const updateUser = async (req, res) => {
   try {
     const { id } = req.params;
@@ -232,7 +227,7 @@ export const updateUser = async (req, res) => {
   }
 };
 
-// CRUD - delete user
+
 export const deleteUser = async (req, res) => {
   const { id } = req.params;
   try {
@@ -248,7 +243,7 @@ export const deleteUser = async (req, res) => {
   }
 };
 
-// CRUD - get all user
+
 export const getAllUser = async (req, res) => {
   const {
     page = 1,
@@ -268,7 +263,7 @@ export const getAllUser = async (req, res) => {
 
   let isFilterApplied = false;
 
-  // Search by name or email
+ 
   if (search) {
     filter.$or = [
       { name: { $regex: search, $options: "i" } },
@@ -276,8 +271,7 @@ export const getAllUser = async (req, res) => {
     ];
     isFilterApplied = true;
   }
-
-  // Filter by year
+ 
   if (year) {
     const yearStart = new Date(`${year}-01-01 00:00:00`);
     const yearEnd = new Date(`${year}-12-31 23:59:59`);
