@@ -4,14 +4,24 @@ import PaymentHistory from "../models/paymentHistory.js";
 
 // piechart data
 export const piechart = async (req, res) => {
-  const user = req.user;
-  const filter = { isInfoCompleted: true };
-
-  if (user.role === "branch") {
-    filter.branchUUID = user.id;
-  }
-
   try {
+    const { branchUUID, startDate, endDate } = req.query;
+    const user = req.user;
+    const filter = { isInfoCompleted: true };
+
+    if (user.role === "branch") {
+      filter.branchUUID = user.id;
+    } else {
+      if (branchUUID) {
+        filter.branchUUID = branchUUID;
+      }
+    }
+    if (startDate && endDate) {
+      const start = new Date(`${startDate} 00:00:00`);
+      const end = new Date(`${endDate} 23:59:59`);
+      filter = { $gte: start, $lte: end };
+    }
+
     const bookings = await Booking.find(filter);
     if (!bookings.length) {
       return res.status(404).json({ message: "No bookings found" });
@@ -537,14 +547,10 @@ export const topSlots = async (req, res) => {
     const { startDate, endDate } = req.query;
     const user = req.user;
 
-
-
-
     const filter = { isInfoCompleted: true };
-if(user.role==="branch")
-{
-  filter.branchUUID= user.id;
-}
+    if (user.role === "branch") {
+      filter.branchUUID = user.id;
+    }
     if (startDate && endDate) {
       const start = new Date(`${startDate} 00:00:00`);
       const end = new Date(`${endDate} 23:59:59`);
