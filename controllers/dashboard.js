@@ -4,12 +4,12 @@ import PaymentHistory from "../models/paymentHistory.js";
 
 // piechart data
 export const piechart = async (req, res) => {
-  // const user = req.user;
+  const user = req.user;
   const filter = { isInfoCompleted: true };
 
-  // if (user.role === "branch") {
-  //   filter.branchUUID = user.id;
-  // }
+  if (user.role === "branch") {
+    filter.branchUUID = user.id;
+  }
 
   try {
     const bookings = await Booking.find(filter);
@@ -35,14 +35,16 @@ export const piechart = async (req, res) => {
       confirmed: ((statusCount.confirmed / total) * 100).toFixed(2),
       pending: ((statusCount.pending / total) * 100).toFixed(2),
       rejected: ((statusCount.rejected / total) * 100).toFixed(2),
-      transferRequested: ((statusCount.transferRequested / total) * 100).toFixed(2),
+      transferRequested: (
+        (statusCount.transferRequested / total) *
+        100
+      ).toFixed(2),
     };
 
     res.status(200).json({
       totalBookings: total,
       statusPercentage,
     });
-
   } catch (error) {
     res.status(500).json({
       message: "Error fetching piechart data",
@@ -51,16 +53,10 @@ export const piechart = async (req, res) => {
   }
 };
 
-
-
-
-
-// admin and branch dashboard
 export const dashboard = async (req, res) => {
   const { startDate, endDate } = req.query;
   const { branchUUID } = req.params;
   const user = req.user;
-  
 
   try {
     let filter = { isInfoCompleted: true };
@@ -71,12 +67,11 @@ export const dashboard = async (req, res) => {
       filter.createdAt = { $gte: start, $lte: end };
     }
 
-    // Apply branch-level filter only if user is a branch
     if (user.role === "branch") {
       filter.branchUUID = user.id;
     }
 
-    // total booking
+    // total bookings
     const bookings = await Booking.find(filter);
     const totalBookings = bookings.length;
 
@@ -87,7 +82,7 @@ export const dashboard = async (req, res) => {
       return acc + adults + children;
     }, 0);
 
-    // popular slot
+    // most popular slot
     const mostPopularSlotData = await Booking.aggregate([
       { $match: filter },
       {
@@ -96,17 +91,8 @@ export const dashboard = async (req, res) => {
         },
       },
       {
-        $lookup: {
-          from: "slots",
-          localField: "timeSlot",
-          foreignField: "slotUUID",
-          as: "slotInfo",
-        },
-      },
-      { $unwind: "$slotInfo" },
-      {
         $group: {
-          _id: "$slotInfo.slotTime",
+          _id: "$timeSlot",
           guestCount: { $sum: "$totalGuests" },
         },
       },
@@ -115,7 +101,7 @@ export const dashboard = async (req, res) => {
     ]);
     const mostPopularSlot = mostPopularSlotData[0]?._id ?? null;
 
-    // popular buffet
+    // most popular buffet
     const buffetStats = await Booking.aggregate([
       { $match: filter },
       {
@@ -153,7 +139,7 @@ export const dashboard = async (req, res) => {
     const mostPopularBuffet =
       weekendGuests > weekdayGuests ? "Sat-Sun" : "Mon-Fri";
 
-    // popular branch
+    // most popular branch (admin only)
     let mostPopularbranch = null;
 
     if (user.role === "admin") {
@@ -185,11 +171,41 @@ export const dashboard = async (req, res) => {
 
       mostPopularbranch = branchStats[0]?._id ?? null;
     }
+
+    // revenue calculation
+    const revenueFilter = {
+      status: "success",
+    };
+
+    if (startDate && endDate) {
+      const start = new Date(`${startDate} 00:00:00`);
+      const end = new Date(`${endDate} 23:59:59`);
+      revenueFilter.paymentDate = { $gte: start, $lte: end };
+    }
+
+    if (user.role === "branch") {
+      revenueFilter.branchUUID = user.id;
+    }
+
+    const revenueResult = await PaymentHistory.aggregate([
+      { $match: revenueFilter },
+      {
+        $group: {
+          _id: null,
+          totalRevenue: { $sum: "$paidAmount" },
+        },
+      },
+    ]);
+
+    const totalRevenue = revenueResult[0]?.totalRevenue || 0;
+
+    // final response
     const response = {
       totalBookings,
       totalGuests,
       mostPopularSlot,
       mostPopularBuffet,
+      totalRevenue,
     };
 
     if (user.role === "admin") {
@@ -217,13 +233,18 @@ export const getUserDashboard = async (req, res) => {
 
     const totalBookings = bookings.length;
 
+    // Calculate upcoming bookings count (bookingDate > now)
+    const now = new Date();
+    const upcomingBookings = bookings.filter(
+      (booking) => booking.bookingDate && booking.bookingDate > now
+    ).length;
+
     const recentBooking = await Booking.findOne({
       userId,
       isInfoCompleted: true,
     }).sort({ createdAt: -1 });
 
     let branchName = null;
-
     if (recentBooking?.branchUUID) {
       const branch = await Branch.findOne({
         branchUUID: recentBooking.branchUUID,
@@ -233,26 +254,42 @@ export const getUserDashboard = async (req, res) => {
 
     const bookingDueDetails = await Promise.all(
       bookings.map(async (booking) => {
-        const latestPayment = await PaymentHistory.findOne({
-          bookingId: booking.id,
-        }).sort({ paymentDate: -1 });
-        return {
-          bookingId: booking.id,
-          dueAmount: latestPayment
-            ? latestPayment.dueAmount ?? latestPayment.amount
-            : 0,
-          status: latestPayment?.status ?? "pending",
-        };
+        let latestPayment = null;
+
+        if (booking.payments?.length) {
+          latestPayment = await PaymentHistory.findOne({
+            id: { $in: booking.payments },
+          }).sort({ paymentDate: -1 });
+        }
+
+        const dueAmount = latestPayment
+          ? latestPayment.dueAmount ?? booking.amount
+          : booking.amount;
+
+        const status = latestPayment?.status ?? "pending";
+
+        if (dueAmount > 0) {
+          return {
+            bookingId: booking.id,
+            dueAmount,
+            status,
+          };
+        }
+
+        return null;
       })
     );
+
+    const filteredDueDetails = bookingDueDetails.filter(Boolean);
 
     res.status(200).json({
       message: "User dashboard data fetched successfully",
       data: {
         userId,
         totalBookings,
+        upcomingBookings,
         branchName,
-        bookingDueDetails,
+        bookingDueDetails: filteredDueDetails,
       },
     });
   } catch (error) {
@@ -477,7 +514,7 @@ export const topBranches = async (req, res) => {
     }
 
     const topBranchName = await Booking.aggregate([
-      { $match: filter }, 
+      { $match: filter },
       {
         $group: {
           _id: "$branchUUID",
@@ -508,12 +545,12 @@ export const topBranches = async (req, res) => {
     ]);
 
     res.status(200).json({
-      data: topBranchName});
+      data: topBranchName,
+    });
   } catch (err) {
     res.status(500).json({ error: "MongoDB aggregation error", err });
   }
 };
-
 
 export const topSlots = async (req, res) => {
   try {
@@ -528,7 +565,6 @@ export const topSlots = async (req, res) => {
       filter.bookDate = { $gte: start, $lte: end };
     }
 
-    // Aggregation to get top 5 timeSlots
     const topTimeSlots = await Booking.aggregate([
       { $match: filter },
       { $group: { _id: "$timeSlot", count: { $sum: 1 } } },
@@ -555,7 +591,6 @@ export const topSlots = async (req, res) => {
   }
 };
 
-
 export const getMonthlyBookings = async (req, res) => {
   try {
     const { role, branchUUID, year } = req.query;
@@ -577,7 +612,9 @@ export const getMonthlyBookings = async (req, res) => {
     // Restrict to branch if branch role
     if (role === "branch") {
       if (!branchUUID) {
-        return res.status(400).json({ message: "Branch ID is required for branch role" });
+        return res
+          .status(400)
+          .json({ message: "Branch ID is required for branch role" });
       }
       matchStage.branchUUID = branchUUID;
     }
@@ -683,7 +720,7 @@ export const getMonthlyRevenue = async (req, res) => {
 
     // Format response: only month number and revenue, no year
     const formatted = revenue.map((item) => ({
-      month: item._id,          // 1–12
+      month: item._id, // 1–12
       revenue: item.totalRevenue,
     }));
 
@@ -693,5 +730,3 @@ export const getMonthlyRevenue = async (req, res) => {
     res.status(500).json({ message: "Server error" });
   }
 };
-
-

@@ -30,7 +30,7 @@ router.get(
 router.get(
   "/userdashboard/:userId",
   authenticate,
-  authorize(["user"]),
+  // authorize(["user"]),
   getUserDashboard
 );
 router.get(

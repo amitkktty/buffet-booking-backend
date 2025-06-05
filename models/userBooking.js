@@ -76,6 +76,10 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    friendId: {
+      type: String,
+      default: ""
+    },
     isOnline: {
       type: Boolean,
       default: true,
