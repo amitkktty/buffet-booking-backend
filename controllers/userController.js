@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import Booking from "../models/userBooking.js";
 import Branch from "../models/Branch.js";
 import UserModel from "../models/userRegister.js";
 import {
@@ -337,7 +338,7 @@ export const getAllUserById = async (req, res) => {
   try {
     const allUser = await UserModel.findOne({ id });
     if (!allUser) {
-      return res.status(404).json({ message: "Unable get User By ID" });
+      return res.status(404).json({ message: "Unable get User By userID" });
     }
     res
       .status(200)
@@ -345,6 +346,44 @@ export const getAllUserById = async (req, res) => {
   } catch (error) {
     res
       .status(500)
-      .json({ message: "Unable to Fetch User By ID", error: error.message });
+      .json({ message: "Unable to Fetch User By userID", error: error.message });
   }
 };
+
+export const getUserByBranchId = async (req, res) => {
+ try {
+   const {branchUUID, startDate, endDate} = req.query;
+  
+  const user = req.user;
+  const filter = {isInfoCompleted: true, bookingStatus: "confirmed",};
+
+  if (user.role === "branch")
+  {
+    filter.branchUUID = user.id;
+  }
+  else 
+  {
+    if(branchUUID)
+    {
+      filter.branchUUID = branchUUID;
+    }
+  }
+    if (startDate && endDate) {
+      const start = new Date(`${startDate} 00:00:00`);
+      const end = new Date(`${endDate} 23:59:59`);
+      filter.bookDate = { $gte: start, $lte: end };
+}
+
+
+const bookings = await Booking.find(filter); 
+
+    res.status(200).json({
+      message: "Confirmed bookings fetched successfully",
+      bookings,
+    });
+}
+ catch (error) {
+  res.status(500).json({message: "booking unable to fetched", error: error.message});
+  
+ }
+}
