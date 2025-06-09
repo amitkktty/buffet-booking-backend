@@ -1,16 +1,16 @@
 import mongoose from "mongoose";
-import { v4 as uuidv4 } from "uuid";
+import generateUniqueId from "../utils/uniqueIdGenerator.js";
 
 
 const bookingSchema = new mongoose.Schema(
   {
     id: {
       type: String,
-      default: () => `SB-${uuidv4()}`,
+      default: () => generateUniqueId('SB'),
     },
     branchUUID: {
       type: String,
-      default: "",
+      default: "",   
     },
     slotUUID: {
       type: String,

@@ -1,15 +1,15 @@
 import mongoose from "mongoose";
-import { v4 as uuidv4 } from "uuid";
+import generateUniqueId from "../utils/uniqueIdGenerator.js";
 
 const userModelSchema = new mongoose.Schema(
   {
     id: {
       type: String,
-      default: () => `SU-${uuidv4()}`,
+      default: () => generateUniqueId("SU"),
     },
     photo: {
       type: String,
-      default: ""
+      default: "",
     },
     name: {
       type: String,
@@ -22,31 +22,31 @@ const userModelSchema = new mongoose.Schema(
     },
     email: {
       type: String,
-      default: ""
+      default: "",
     },
     address: {
       type: String,
-      default: ""
+      default: "",
     },
-     state: {
+    state: {
       type: String,
-      default: ""
+      default: "",
     },
     district: {
       type: String,
-      default: ""
+      default: "",
     },
     country: {
       type: String,
-      default: ""
+      default: "",
     },
     pin: {
       type: String,
-      default: ""
+      default: "",
     },
     password: {
       type: String,
-      default: ""
+      default: "",
     },
     verificationCode: {
       type: String,

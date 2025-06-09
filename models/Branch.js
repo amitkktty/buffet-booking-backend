@@ -1,13 +1,13 @@
-import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
-import { v4 as uuidv4 } from "uuid";
+import mongoose from "mongoose";
+import generateUniqueId from "../utils/uniqueIdGenerator.js";
 
 // Branch schema — admin panel data and slots
 const branchSchema = new mongoose.Schema(
   {
     branchUUID: {
-      type: String,
-      default: () => uuidv4(),
+      type: String,   
+      default: () => generateUniqueId("SBH"),
       unique: true,
       index: true,
     },
