@@ -344,7 +344,6 @@ export const getAllBooking = async (req, res) => {
   }
 };
 
-
 // get booking by ID
 export const getBookingById = async (req, res) => {
   const { id } = req.params;
@@ -380,7 +379,7 @@ export const getBookingById = async (req, res) => {
 // delete booking by ID
 export const deleteBooking = async (req, res) => {
   const { id } = req.params;
- 
+
   try {
     const booking = await Booking.findOneAndDelete({ id });
     if (!booking) {
@@ -480,27 +479,37 @@ export const bookingConfirmation = async (req, res) => {
     }
 
     await booking.save();
+    const paymentHistories = await PaymentHistory.find({
+      bookingId: booking.id,
+    });
 
-  
+    // Combine booking with payment history
+    const bookingWithPayment = {
+      ...booking.toObject(),
+      paymentHistories,
+    };
+    console.log("bookingWithPaymentData",bookingWithPayment);
+    console.log("bookingWithPaymentData11111",bookingWithPayment);
+
     // Prepare notification message
     const notification = {
       message: `Booking ${booking.id} has been updated.`,
       data: booking,
     };
 
-    const removeBookingID= {
+    const removeBookingID = {
       message: `Booking ${booking.id} has been ${booking.bookingStatus}.`,
       data: booking.id,
     };
 
     // Notify user if connected
-    notifyUserSockets(booking.userId,"bookingUpdated",notification)
+    notifyUserSockets(booking.userId, "bookingUpdated", notification);
 
     if (bookingStatus === "transfer requested") {
-      notifyBranchSockets(booking.branchUUID,"transferRequest",notification)
-    } else{
-      notifyBranchSockets(booking.branchUUID,"removeBooking",removeBookingID)
-      notifyAllAdmins("removeNotificationAdmin",removeBookingID)
+      notifyBranchSockets(booking.branchUUID, "transferRequest", notification);
+    } else {
+      notifyBranchSockets(booking.branchUUID, "removeBooking", removeBookingID);
+      notifyAllAdmins("removeNotificationAdmin", removeBookingID);
     }
 
     res.status(200).json({
@@ -519,8 +528,6 @@ export const bookingConfirmation = async (req, res) => {
         transferSlotId: booking.transferSlotId || null,
       },
     });
-
-    
   } catch (error) {
     res
       .status(500)
@@ -549,7 +556,7 @@ export const createPayment = async (req, res) => {
     booking.payments.push(paymentDetails.id);
     booking.isInfoCompleted = true;
     booking.isOnline = false;
-    booking.bookingStatus = 'confirmed';
+    booking.bookingStatus = "confirmed";
 
     await booking.save();
     res.status(201).json({
@@ -675,8 +682,6 @@ export const addDuePaymentByBookingId = async (req, res) => {
         message: "No previous payment found for this booking ID",
       });
     }
-
-
 
     const {
       userId,

@@ -10,7 +10,6 @@ export const authenticate = (req, res, next) => {
   if (token !== process.env.BEARER_TOKEN) {
     return res.status(401).json({ error: "Invalid token" });
   }
-// Token is valid then proceed to route
   next(); 
 };
 

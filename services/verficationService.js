@@ -4,8 +4,6 @@ import bcrypt from "bcryptjs";
 
 export const sendVerificationCode = async (req, res) => {
   const { phone } = req.body;
-  console.log("body:", req.body);
-  console.log("phone:", phone);
 
   try {
     const code = "1234"; // You can replace this with a random generator

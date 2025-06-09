@@ -18,7 +18,8 @@ const setCookies = (res, token) => {
     maxAge: 2 *60*24* 60 * 1000,
   });
 };
-                       
+
+
 export const registerUser = async (req, res) => {
   try {
     const { name, phone, password } = req.body;
@@ -225,7 +226,7 @@ export const updateUser = async (req, res) => {
     res.json({ message: "User updated", user: updatedUser });
   } catch (error) {
     res.status(500).json({ message: "Updation Failed", error: error.message });
-  }
+  } 
 };
 
 
