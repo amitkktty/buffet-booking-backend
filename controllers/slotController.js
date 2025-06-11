@@ -449,104 +449,87 @@ export const slotBasicDetailsByBranchId = async (req, res) => {
 };
 
 // Generate Gap Slots
-
 export const generateGapSlots = async (req, res) => {
   try {
     const addDays = (date, days) => {
-      const newDate = new Date(date);
-      newDate.setDate(newDate.getDate() + days);
-      return newDate;
+      const d = new Date(date);
+      d.setDate(d.getDate() + days);
+      return d;
     };
-
     const formatDate = (date) => date.toISOString().split("T")[0];
+
     const today = new Date();
-    const endDate = addDays(today, 100);
-    
+    const endDate = addDays(today, 90);
+
     const branches = await Branch.find({ isActive: true });
-    console.log("branches", branches);
-    if (branches.length === 0) {
-      return res.status(404).json({
-        status: "error",
-        message: "No active branches found.",
-      });
+
+    if (!branches.length) {
+      return res.status(404).json({ status: "error", message: "No active branches found." });
     }
 
-    let totalSlotsAdded = 0;
-    let createdInitialSlots = 0;
-    let branchesWithoutSlots = [];
+    let totalSlotsCreated = 0;
 
     for (const branch of branches) {
-      const branchUUID = branch.branchUUID;
+      const allSlots = await Slot.find({ branchUUID: branch.branchUUID }).lean();
 
-      let latestSlot = await Slot.findOne({ branchUUID })
-        .sort({ slotDate: -1 })
-        .lean();
+      const slotGroups = {};
 
-      // ❗ Create a default slot if no slot exists yet
-      if (!latestSlot) {
-        branchesWithoutSlots.push(branchUUID);
+      // Group by slotTime
+      allSlots.forEach((slot) => {
+        const key = slot.slotTime;
+        if (!slotGroups[key]) slotGroups[key] = [];
+        slotGroups[key].push(slot);
+      });
 
-        const defaultSlot = {
-          branchUUID,
-          slotDate: today,
-          slotTime: "12:00-13:00",
-          durationMinutes: 60,
-          totalTables: 10,
-          availableTables: 10,
-          isActive: true,
-        };
+      for (const slotTime in slotGroups) {
+        const slots = slotGroups[slotTime];
 
-        await Slot.create(defaultSlot);
-        latestSlot = defaultSlot;
-        createdInitialSlots++;
-      }
+        // Get the latest slot date in this group
+        const latestSlot = slots.reduce((latest, current) =>
+          new Date(current.slotDate) > new Date(latest.slotDate) ? current : latest
+        );
 
-      const existingSlotDates = await Slot.find({ branchUUID }).distinct(
-        "slotDate"
-      );
-      const existingDateStrings = new Set(
-        existingSlotDates.map((d) => formatDate(d))
-      );
+        // Existing date set for this slotTime
+        const existingDatesSet = new Set(slots.map((s) => formatDate(s.slotDate)));
 
-      const newSlots = [];
-      let cursor = new Date(latestSlot.slotDate);
-      cursor.setDate(cursor.getDate() + 1);
+        let cursor = addDays(latestSlot.slotDate, 1);
+        const newSlots = [];
 
-      while (cursor <= endDate) {
-        const dateStr = formatDate(cursor);
-        if (!existingDateStrings.has(dateStr)) {
-          newSlots.push({
-            branchUUID,
-            slotDate: new Date(cursor),
-            slotTime: latestSlot.slotTime,
-            durationMinutes: latestSlot.durationMinutes,
-            totalTables: latestSlot.totalTables,
-            availableTables: latestSlot.totalTables,
-            isActive: true,
-          });
+        while (cursor <= endDate) {
+          const cursorStr = formatDate(cursor);
+          if (!existingDatesSet.has(cursorStr)) {
+            newSlots.push({
+              branchUUID: latestSlot.branchUUID,
+              slotDate: new Date(cursor),
+              slotTime: latestSlot.slotTime,
+              durationMinutes: latestSlot.durationMinutes,
+              totalTables: latestSlot.totalTables,
+              availableTables: latestSlot.totalTables,
+              isActive: true,
+            });
+          }
+          cursor = addDays(cursor, 1);
         }
-        cursor.setDate(cursor.getDate() + 1);
-      }
 
-      if (newSlots.length > 0) {
-        await Slot.insertMany(newSlots);
-        totalSlotsAdded += newSlots.length;
+        if (newSlots.length > 0) {
+          await Slot.insertMany(newSlots);
+          totalSlotsCreated += newSlots.length;
+        }
       }
     }
 
     res.status(200).json({
       status: "success",
-      message: "Gap slots generated successfully.",
-      totalSlotsAdded,
-      createdInitialSlots,
-      branchesWithoutSlots,
+      message: "Gap slots created for all branches and slot groups.",
+      totalSlotsCreated,
     });
   } catch (error) {
-    console.error("Error generating gap slots:", error);
+    console.error("Error generating slots:", error);
     res.status(500).json({
       status: "error",
-      message: "Failed to generate gap slots.",
+      message: "Internal server error",
       error: error.message,
     });
   }
 };
+
