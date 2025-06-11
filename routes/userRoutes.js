@@ -27,7 +27,7 @@ router.post("/forgot-password", authenticate, forgotPassword);
 router.get("/get-user", authenticate, authorize(["admin", "branch"]), getUserByBranchId);
 router.put("/update/:id", authenticate, userProfilePhoto.single('profilePhoto'), updateUser);
 router.get("/profile/:id", authenticate, getprofile);
-router.get("/", authenticate, authorize(["admin"]), getAllUser);
+router.get("/", authenticate, authorize(["admin","branch"]), getAllUser);
 
 router.delete("/:id", authenticate, authorize(["admin"]), deleteUser);
 
