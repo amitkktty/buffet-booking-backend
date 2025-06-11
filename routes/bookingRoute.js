@@ -10,7 +10,8 @@ import {
     partialBooking,
     sendOrVerifyOtp,
     updateBooking,
-    createPayment
+    createPayment,
+    getAllPendingBooking
 } from "../controllers/bookingController.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorize } from "../middleware/authorize.js";
@@ -20,8 +21,11 @@ router.post('/partial', authenticate, partialBooking);
 router.post('/otp', authenticate, sendOrVerifyOtp)
 router.post('/create', authenticate, createBooking);
 router.get('/', authenticate,  getAllBooking);
+router.get('/pending-booking/:branchUUID',authenticate, authorize(["admin", "branch"]), getAllPendingBooking);
 router.get('/branch-booking/:id', authenticate, authorize(["admin", "branch"]), getBookingsByBranch);
+
 router.get('/:id', authenticate, getBookingById);
+
 router.delete('/:id',authenticate, authorize(["admin", "branch"]), deleteBooking);
 router.put('/update/:id', authenticate, updateBooking);
 router.post('/confirm/:id', authenticate,authorize(["admin", "branch"]), bookingConfirmation);

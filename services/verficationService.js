@@ -12,7 +12,7 @@ export const sendVerificationCode = async (req, res) => {
     const user = await UserModel.findOne({ phone });
 
     if (user) {
-      const expireDate = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes from now
+      const expireDate = new Date(Date.now() + 92 * 1000); 
       user.verificationCode = code;
       user.verificationCodeExpire = expireDate;
       await user.save();
@@ -28,7 +28,7 @@ export const sendVerificationCode = async (req, res) => {
     const branch = await Branch.findOne({ contact: phone });
 
     if (branch) {
-      const expireDate = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes from now
+      const expireDate = new Date(Date.now() + 92 * 1000); // 5 minutes from now
       branch.verificationCode = code;
       branch.verificationCodeExpire = expireDate;
       await branch.save();
@@ -107,11 +107,11 @@ export const sendResetPasswordCode = async (phone) => {
 
   if (user) {
     user.verificationCode = code;
-    user.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
+    user.verificationCodeExpire = Date.now() + 92 * 1000;
     await user.save();
   } else if (branch) {
     branch.verificationCode = code;
-    branch.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
+    branch.verificationCodeExpire = Date.now() + 92 * 1000;
     await branch.save();
   }
 

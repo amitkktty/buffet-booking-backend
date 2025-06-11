@@ -144,7 +144,7 @@ export const dashboard = async (req, res) => {
         else weekdayGuests = item.totalGuests;
       });
       const mostPopularBuffet =
-        weekendGuests > weekdayGuests ? "Sat-Sun" : "Mon-Fri";
+        weekendGuests > weekdayGuests ? "weekend" : "weekdays";
 
       // most popular branch (admin only)
       let mostPopularBranch = null;

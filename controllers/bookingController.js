@@ -17,6 +17,7 @@ import {
   notifyUserSockets,
   userSockets,
 } from "../middleware/sockets.js";
+import Slot from "../models/Slot.js";
 
 // partial booking
 export const partialBooking = async (req, res) => {
@@ -376,6 +377,38 @@ export const getBookingById = async (req, res) => {
   }
 };
 
+
+// get all pending booking
+export const getAllPendingBooking = async (req, res) => {
+  const { branchUUID } = req.params;
+  const filter = {isInfoCompleted: true, bookingStatus: "pending",branchUUID};
+  console.log("apicall")
+  try {
+    const pendingBooking = await Booking.find(filter);
+    const bookingPaymentData = await Promise.all(
+      pendingBooking.map(async (booking) => {
+        const paymentHistories = await PaymentHistory.find({
+          bookingId: booking.id,
+        });
+        return {
+          ...booking.toObject(),
+          paymentHistories,
+        };
+      })
+    );
+  
+    // if(!pendingBooking || pendingBooking.length === 0)
+    // {
+    //   return res.status(404).json({message: "Pending Booking Not found"});
+    // }
+    res.status(200).json({message: "All pending Booking fetched successfully", data: bookingPaymentData});
+    
+  } catch (error) {
+    res.status(500).json({message: "unable to fetched pending booking", error: error.message});
+    
+  }
+}
+
 // delete booking by ID
 export const deleteBooking = async (req, res) => {
   const { id } = req.params;
@@ -443,10 +476,13 @@ export const bookingConfirmation = async (req, res) => {
       remark = "",
     } = req.body || {};
 
-    const booking = await Booking.findOne({ id });
+const booking = await Booking.findOne({ id });
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
+   const slot = await Slot.findOne({ slotUUID: booking.slotUUID });  
+    const totalGuests = booking.adult + booking.child;
+
 
     // Validate remark for specific actions
     if (
@@ -464,21 +500,91 @@ export const bookingConfirmation = async (req, res) => {
         booking.transferBranchId = booking.branchUUID;
         booking.branchUUID = transferBranchId;
         booking.remark = remark;
+
         if (transferSlotId) {
-          booking.transferSlotId = booking.slotUUID;
-          booking.slotUUID = transferSlotId;
+          const prev = booking.slotUUID;
+          booking.transferSlotId = prev;
+
+          const latest = transferSlotId;
+          booking.slotUUID = latest;
+          booking.remark = remark;
+          if (booking.bookingStatus === "confirmed") {
+            // Decrease from previous slot
+            const prevSlot = await Slot.findOne({ slotUUID: prev });
+            if (prevSlot) {
+              if (booking.isOnline) {
+                prevSlot.totalOnlineBookings -= totalGuests;
+              } else {
+                prevSlot.totalOfflineBookings -= totalGuests;
+              }
+              await prevSlot.save();
+            }
+          }
+
+          // Increase in latest slot
+          const latestSlot = await Slot.findOne({ slotUUID: latest });
+          if (latestSlot) {
+            if (booking.isOnline) {
+              latestSlot.totalOnlineBookings += totalGuests;
+            } else {
+              latestSlot.totalOfflineBookings += totalGuests;
+            }
+            await latestSlot.save();
+          }
         }
       }
-
       booking.bookingStatus = "transfer requested";
     } else if (bookingStatus === "rejected") {
       booking.bookingStatus = "rejected";
       booking.remark = remark;
+      if (booking.isOnline) {
+        slot.totalOnlineBookings -= totalGuests;
+      } else {
+        slot.totalOfflineBookings -= totalGuests;
+      }
     } else {
       booking.bookingStatus = "confirmed";
-    }
 
+      if (transferSlotId) {
+        const prev = booking.slotUUID;
+        booking.transferSlotId = prev;
+
+        const latest = transferSlotId;
+        booking.slotUUID = latest;
+        booking.remark = remark;
+        if (booking.bookingStatus === "confirmed") {
+          // Decrease from previous slot
+          const prevSlot = await Slot.findOne({ slotUUID: prev });
+          if (prevSlot) {
+            if (booking.isOnline) {
+              prevSlot.totalOnlineBookings -= totalGuests;
+            } else {
+              prevSlot.totalOfflineBookings -= totalGuests;
+            }
+            await prevSlot.save();
+          }
+        }
+
+        // Increase in latest slot
+        const latestSlot = await Slot.findOne({ slotUUID: latest });
+        if (latestSlot) {
+          if (booking.isOnline) {
+            latestSlot.totalOnlineBookings += totalGuests;
+          } else {
+            latestSlot.totalOfflineBookings += totalGuests;
+          }
+          await latestSlot.save();
+        }
+      } else {
+        if (booking.isOnline) {
+          slot.totalOnlineBookings += totalGuests;
+        } else {
+          slot.totalOfflineBookings += totalGuests;
+        }
+      }
+    }
     await booking.save();
+    await slot.save();
     const paymentHistories = await PaymentHistory.find({
       bookingId: booking.id,
     });
@@ -488,8 +594,6 @@ export const bookingConfirmation = async (req, res) => {
       ...booking.toObject(),
       paymentHistories,
     };
-    console.log("bookingWithPaymentData",bookingWithPayment);
-    console.log("bookingWithPaymentData11111",bookingWithPayment);
 
     // Prepare notification message
     const notification = {
