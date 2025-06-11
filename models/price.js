@@ -3,16 +3,20 @@ import mongoose from "mongoose";
 const priceSchema = new mongoose.Schema(
     {
         priceWeekdays: {
-            type: String,
-            default: ""
+            type: Number,
+            default: 399
         },
         priceWeekend: {
-            type: String,
-            default: ""
+            type: Number,
+            default: 499
+        },
+        kids: {
+            type: Number,
+            default: 299
         },
         gst: {
-            type: String,
-            default: ""
+            type: Number,
+            default: 5
         }  
     },
     { timestamps: true }
