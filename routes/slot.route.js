@@ -7,6 +7,7 @@ import {
   updateSlot,
   bulkUpdateSlots,
   deleteSlot,
+  generateGapSlots,
 } from "../controllers/slotController.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorize } from "../middleware/authorize.js";
@@ -20,6 +21,9 @@ router.patch(
   authenticate,
   // authorize(["admin", "branch"]),
   bulkUpdateSlots
+);
+router.get(
+  "/generate-gap-slots",generateGapSlots
 );
 router.post(
   "/:branchUUID",
@@ -50,5 +54,7 @@ router.delete(
   // authorize(["admin", "branch"]),
   deleteSlot
 );
+
+
 
 export default router;

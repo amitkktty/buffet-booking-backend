@@ -23,7 +23,8 @@ export const createSlot = async (req, res) => {
     const slotsToInsert = [];
     const seen = new Set();
     const validationErrors = [];
-    const timeRangeRegex = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
+    const timeRangeRegex =
+      /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
 
     for (let index = 0; index < slots.length; index++) {
       const slot = slots[index];
@@ -39,7 +40,8 @@ export const createSlot = async (req, res) => {
 
       if (!slotTime) error.errors.push("Missing 'slotTime'");
       if (totalTables == null) error.errors.push("Missing 'totalTables'");
-      if (availableTables == null) error.errors.push("Missing 'availableTables'");
+      if (availableTables == null)
+        error.errors.push("Missing 'availableTables'");
       if (slotTime && !timeRangeRegex.test(slotTime)) {
         error.errors.push("Invalid 'slotTime' format, expected HH:MM-HH:MM");
       }
@@ -48,7 +50,9 @@ export const createSlot = async (req, res) => {
       const available = Number(availableTables);
 
       if (!isNaN(total) && !isNaN(available) && available > total) {
-        error.errors.push("'availableTables' cannot be greater than 'totalTables'");
+        error.errors.push(
+          "'availableTables' cannot be greater than 'totalTables'"
+        );
       }
 
       if (slotTime && timeRangeRegex.test(slotTime)) {
@@ -441,5 +445,108 @@ export const slotBasicDetailsByBranchId = async (req, res) => {
   } catch (error) {
     console.error("Error fetching slots:", error);
     res.status(500).json({ success: false, message: "Server Error" });
+  }
+};
+
+// Generate Gap Slots
+
+export const generateGapSlots = async (req, res) => {
+  try {
+    const addDays = (date, days) => {
+      const newDate = new Date(date);
+      newDate.setDate(newDate.getDate() + days);
+      return newDate;
+    };
+
+    const formatDate = (date) => date.toISOString().split("T")[0];
+    const today = new Date();
+    const endDate = addDays(today, 100);
+    
+    const branches = await Branch.find({ isActive: true });
+    console.log("branches", branches);
+    if (branches.length === 0) {
+      return res.status(404).json({
+        status: "error",
+        message: "No active branches found.",
+      });
+    }
+
+    let totalSlotsAdded = 0;
+    let createdInitialSlots = 0;
+    let branchesWithoutSlots = [];
+
+    for (const branch of branches) {
+      const branchUUID = branch.branchUUID;
+
+      let latestSlot = await Slot.findOne({ branchUUID })
+        .sort({ slotDate: -1 })
+        .lean();
+
+      // ❗ Create a default slot if no slot exists yet
+      if (!latestSlot) {
+        branchesWithoutSlots.push(branchUUID);
+
+        const defaultSlot = {
+          branchUUID,
+          slotDate: today,
+          slotTime: "12:00-13:00",
+          durationMinutes: 60,
+          totalTables: 10,
+          availableTables: 10,
+          isActive: true,
+        };
+
+        await Slot.create(defaultSlot);
+        latestSlot = defaultSlot;
+        createdInitialSlots++;
+      }
+
+      const existingSlotDates = await Slot.find({ branchUUID }).distinct(
+        "slotDate"
+      );
+      const existingDateStrings = new Set(
+        existingSlotDates.map((d) => formatDate(d))
+      );
+
+      const newSlots = [];
+      let cursor = new Date(latestSlot.slotDate);
+      cursor.setDate(cursor.getDate() + 1);
+
+      while (cursor <= endDate) {
+        const dateStr = formatDate(cursor);
+        if (!existingDateStrings.has(dateStr)) {
+          newSlots.push({
+            branchUUID,
+            slotDate: new Date(cursor),
+            slotTime: latestSlot.slotTime,
+            durationMinutes: latestSlot.durationMinutes,
+            totalTables: latestSlot.totalTables,
+            availableTables: latestSlot.totalTables,
+            isActive: true,
+          });
+        }
+        cursor.setDate(cursor.getDate() + 1);
+      }
+
+      if (newSlots.length > 0) {
+        await Slot.insertMany(newSlots);
+        totalSlotsAdded += newSlots.length;
+      }
+    }
+
+    res.status(200).json({
+      status: "success",
+      message: "Gap slots generated successfully.",
+      totalSlotsAdded,
+      createdInitialSlots,
+      branchesWithoutSlots,
+    });
+  } catch (error) {
+    console.error("Error generating gap slots:", error);
+    res.status(500).json({
+      status: "error",
+      message: "Failed to generate gap slots.",
+      error: error.message,
+    });
   }
 };
