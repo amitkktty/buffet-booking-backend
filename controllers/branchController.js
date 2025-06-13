@@ -337,7 +337,7 @@ export const getBranchByUUID = async (req, res) => {
       });
     }
 
-    const slots = await Slot.find({ branchUUID, isActive: true }).sort({
+    const slots = await Slot.find({ branchUUID }).sort({
       slotTime: 1,
     });
 
