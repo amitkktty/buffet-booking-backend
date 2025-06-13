@@ -1,5 +1,5 @@
 import Branch from "../models/Branch.js";
-import UserModel from "../models/userRegister.js";
+import User from "../models/userRegister.js";
 import bcrypt from "bcryptjs";
 
 export const sendVerificationCode = async (req, res) => {
@@ -9,7 +9,7 @@ export const sendVerificationCode = async (req, res) => {
     const code = "1234"; // You can replace this with a random generator
 
     // Check for user first
-    const user = await UserModel.findOne({ phone });
+    const user = await User.findOne({ phone });
 
     if (user) {
       const expireDate = new Date(Date.now() + 90 * 1000); 
@@ -58,7 +58,7 @@ export const verifyCode = async (req, res) => {
   const { phone, code } = req.body;
 
   try {
-    const user = await UserModel.findOne({ phone });
+    const user = await User.findOne({ phone });
 
     if (!user) {
       return res.status(404).json({
@@ -98,7 +98,7 @@ export const verifyCode = async (req, res) => {
 };
 
 export const sendResetPasswordCode = async (phone) => {
-  const user = await UserModel.findOne({ phone });
+  const user = await User.findOne({ phone });
   const branch = await Branch.findOne({ contact: phone });
 
   if (!user && !branch) throw new Error("User or Branch not found");
@@ -124,7 +124,7 @@ export const verifyResetCodeAndSetPassword = async ({
   newPassword,
 }) => {
   // Find User or Branch based on phone
-  const user = await UserModel.findOne({ phone });
+  const user = await User.findOne({ phone });
   const branch = await Branch.findOne({ contact: phone });
 
   const account = user || branch;

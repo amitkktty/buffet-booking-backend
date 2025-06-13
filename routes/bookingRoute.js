@@ -11,7 +11,9 @@ import {
     sendOrVerifyOtp,
     updateBooking,
     createPayment,
-    getAllPendingBooking
+    getAllPendingBooking,
+    generateReceipt,
+    
 } from "../controllers/bookingController.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorize } from "../middleware/authorize.js";
@@ -29,7 +31,10 @@ router.get('/:id', authenticate, getBookingById);
 router.delete('/:id',authenticate, authorize(["admin", "branch"]), deleteBooking);
 router.put('/update/:id', authenticate, updateBooking);
 router.post('/confirm/:id', authenticate, authorize(["admin", "branch"]), bookingConfirmation);
+
 router.post('/payment/create/:bookingId', createPayment);
 router.post('/payments/:bookingId', authenticate, addDuePaymentByBookingId);
+router.get("/receipt/:bookingId", generateReceipt);
+
 
 export default router;

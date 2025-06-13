@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import Booking from "../models/userBooking.js";
 import Branch from "../models/Branch.js";
-import UserModel from "../models/userRegister.js";
+import User from "../models/userRegister.js";
 import {
   sendResetPasswordCode,
   verifyResetCodeAndSetPassword
@@ -23,7 +23,7 @@ const setCookies = (res, token) => {
 export const registerUser = async (req, res) => {
   try {
     const { name, phone, password } = req.body;
-    const existingUser = await UserModel.findOne({ phone });
+    const existingUser = await User.findOne({ phone });
     if (existingUser)
       return res.status(400).json({ message: "Phone already registered" });
     let plainPassword = password;
@@ -31,7 +31,7 @@ export const registerUser = async (req, res) => {
       plainPassword = `Pass-${Math.random().toString(36).slice(-4)}`;
     }
     const hashedPassword = await bcrypt.hash(plainPassword, 10);
-    const newUser = new UserModel({
+    const newUser = new User({
       name,
       phone,
       password: hashedPassword,
@@ -63,7 +63,7 @@ export const loginUser = async (req, res) => {
   const { phone, password } = req.body;
 
   try {
-    let user = await UserModel.findOne({ phone });
+    let user = await User.findOne({ phone });
 
     if (user) {
 
@@ -133,7 +133,7 @@ export const loginUser = async (req, res) => {
 export const getprofile = async (req, res) => {
   const { id } = req.params;
   try {
-    let user = await UserModel.findOne({ id });
+    let user = await User.findOne({ id });
     if (user) {
       res.status(200).json({
         message: "User Profile details",
@@ -220,7 +220,7 @@ export const updateUser = async (req, res) => {
     if (saveToData.password) {
       saveToData.password = await bcrypt.hash(saveToData.password, 10);
     }
-    const updatedUser = await UserModel.findOneAndUpdate({ id }, saveToData, {
+    const updatedUser = await User.findOneAndUpdate({ id }, saveToData, {
       new: true,
     });
     res.json({ message: "User updated", user: updatedUser });
@@ -233,7 +233,7 @@ export const updateUser = async (req, res) => {
 export const deleteUser = async (req, res) => {
   const { id } = req.params;
   try {
-    const userDelete = await UserModel.findOneAndDelete({ id });
+    const userDelete = await User.findOneAndDelete({ id });
     if (!userDelete) {
       return res.status(404).json({ message: "User Not Found" });
     }
@@ -290,14 +290,14 @@ export const getAllUser = async (req, res) => {
   }
 
   try {
-    const users = await UserModel.find(filter)
+    const users = await User.find(filter)
       .sort({ createdAt: -1 })
       .skip((pageNum - 1) * limitNum)
       .limit(limitNum);
 
-    const totalUsers = await UserModel.countDocuments(filter);
+    const totalUsers = await User.countDocuments(filter);
 
-    const minMax = await UserModel.aggregate([
+    const minMax = await User.aggregate([
       { $match: { role: "user" } },
       {
         $group: {
@@ -337,7 +337,7 @@ export const getAllUser = async (req, res) => {
 export const getAllUserById = async (req, res) => {
   const { id } = req.params;
   try {
-    const allUser = await UserModel.findOne({ id });
+    const allUser = await User.findOne({ id });
     if (!allUser) {
       return res.status(404).json({ message: "Unable get User By userID" });
     }

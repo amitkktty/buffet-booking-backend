@@ -1,7 +1,10 @@
 import { v4 as uuidv4 } from "uuid";
+import fs from "fs";
+import path from "path";
+import PDFDocument from "pdfkit";
 import PaymentHistory from "../models/paymentHistory.js";
 import Booking from "../models/userBooking.js";
-import UserModel from "../models/userRegister.js";
+import User from "../models/userRegister.js";
 import {
   sendVerificationCode,
   verifyCode,
@@ -18,13 +21,14 @@ import {
   userSockets,
 } from "../middleware/sockets.js";
 import Slot from "../models/Slot.js";
+import generateReceiptHandler from "../services/receipt.js";
 
 // partial booking
 export const partialBooking = async (req, res) => {
   const { name, phone, email } = req.body;
 
   try {
-    let user = await UserModel.findOne({ phone });
+    let user = await User.findOne({ phone });
 
     if (user) {
       // Already registered — skip OTP
@@ -45,7 +49,7 @@ export const partialBooking = async (req, res) => {
     }
 
     // New user — save unverified user
-    user = new UserModel({
+    user = new User({
       name,
       phone,
       email,
@@ -76,7 +80,7 @@ export const sendOrVerifyOtp = async (req, res) => {
   const { phone, code } = req.body;
 
   try {
-    const user = await UserModel.findOne({ phone });
+    const user = await User.findOne({ phone });
     if (!user) throw new Error("User not found");
 
     if (!code) {
@@ -488,7 +492,7 @@ export const bookingConfirmation = async (req, res) => {
     if (!booking) {
       return res.status(404).json({ message: "Booking not found", error: error.message });
     }
-const slot = await Slot.findOne({slotUUID: bookingStatus === "transfer requested" ? transferSlotId : booking.slotUUID});
+    const slot = await Slot.findOne({slotUUID: bookingStatus === "transfer requested" ? transferSlotId : booking.slotUUID});
 
     if (!slot) {
       return res.status(404).json({ message: "Slot not found", error: error.message  });
@@ -515,7 +519,7 @@ const slot = await Slot.findOne({slotUUID: bookingStatus === "transfer requested
         }
       }
     }
-
+  
     // Validate remark for specific actions
     if (
       (bookingStatus === "transfer requested" ||
@@ -589,7 +593,7 @@ const slot = await Slot.findOne({slotUUID: bookingStatus === "transfer requested
 
         // Decrease from previous slot
         const prevSlot = await Slot.findOne({ slotUUID: prev });
-        console.log("prevSlot", prevSlot);
+        
         if (prevSlot && booking.bookingStatus === "confirmed") {
           if (booking.isOnline) {
             prevSlot.totalOnlineBookings =
@@ -633,7 +637,7 @@ const slot = await Slot.findOne({slotUUID: bookingStatus === "transfer requested
     const bookingWithPayment = {
       ...booking.toObject(),
       paymentHistories,
-    };
+    }; 
 
     const notification = {
       message: `Booking ${booking.id} has been updated.`,
@@ -871,3 +875,13 @@ export const addDuePaymentByBookingId = async (req, res) => {
     });
   }
 };
+
+
+export const generateReceipt = async (req, res) => {
+  const { bookingId } = req.params;
+
+  const result = await generateReceiptHandler({ bookingId });
+
+  res.status(result.status).json(result);
+};
+
