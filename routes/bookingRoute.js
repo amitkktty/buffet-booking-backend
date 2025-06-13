@@ -32,5 +32,4 @@ router.post('/confirm/:id', authenticate, authorize(["admin", "branch"]), bookin
 router.post('/payment/create/:bookingId', createPayment);
 router.post('/payments/:bookingId', authenticate, addDuePaymentByBookingId);
 
-
 export default router;

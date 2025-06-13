@@ -55,6 +55,22 @@ const slotSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    totalTables: {
+      type: Number,
+      validate: {
+        validator: Number.isInteger,
+        message: "{VALUE} is not an integer value",
+      },
+      required: true,
+    },
+    availableTables: {
+      type: Number,
+      validate: {
+        validator: Number.isInteger,
+        message: "{VALUE} is not an integer value",
+      },
+      required: true,
+    },
     totalOnlineBookings: {
       type: Number,
       validate: {
