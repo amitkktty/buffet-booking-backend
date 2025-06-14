@@ -1,37 +1,29 @@
 import express from "express";
 import {
   dashboard,
-  getUserDashboard,
-  getBranchMonthlyRevenue,
   getBookingSummary,
-  getGuestMetrics,
-  getPaymentModeSplit,
-  getUpcomingBookings,
+  getBranchMonthlyRevenue,
   getDailyRevenue,
-  topBranches,
-  topSlots,
+  getGuestMetrics,
   getMonthlyBookings,
   getMonthlyRevenue,
+  getPaymentModeSplit,
+  getUpcomingBookings,
   piechart,
+  topBranches,
+  topSlots,
 } from "../controllers/dashboard.js";
 
 import { authenticate } from "../middleware/authenticate.js";
 import { authorize } from "../middleware/authorize.js";
 
 const router = express.Router();
-
-// pallavi dashboard routes
+// Pallavi routes
 router.get(
-  "/dashboard/:branchUUID",
+  "/dashboard",
   authenticate,
-  authorize(["admin", "branch"]),
+  authorize(["user", "branch", "admin"]),
   dashboard
-);
-router.get(
-  "/userdashboard/:userId",
-  authenticate,
-  authorize(["user"]),
-  getUserDashboard
 );
 router.get(
   "/topbranches",
@@ -46,18 +38,20 @@ router.get(
   authorize(["admin", "branch"]),
   piechart
 );
+router.get("/topbranches", authenticate, authorize(["admin"]), topBranches);
+router.get("/topslots", authenticate, authorize(["admin", "branch"]), topSlots);
+
 //Bhanwi  Branch Admin Dashboard APIs
-router.get("/branch-revenue", authorize(["admin", "branch"]), getBranchMonthlyRevenue);
-router.get("/booking-summary",authorize(["admin", "branch"]), getBookingSummary);
-router.get("/guest-metrics",authorize(["admin", "branch"]), getGuestMetrics);
-router.get("/payment-mode",authorize(["admin", "branch"]), getPaymentModeSplit);
-router.get("/upcoming-bookings",authorize(["admin", "branch"]), getUpcomingBookings);
-router.get("/daily-revenue",authorize(["admin", "branch"]), getDailyRevenue);
-router.get("/dashboard/revenue",authorize(["admin", "branch"]), getMonthlyRevenue); //year
-router.get("/dashboard/bookings",authorize(["admin", "branch"]), getMonthlyBookings); //year
+router.get("/branch-revenue", getBranchMonthlyRevenue);
+router.get("/booking-summary", getBookingSummary);
+router.get("/guest-metrics", getGuestMetrics);
+router.get("/payment-mode", getPaymentModeSplit);
+router.get("/upcoming-bookings", getUpcomingBookings);
+router.get("/daily-revenue", getDailyRevenue);
+router.get("/dashboard/revenue/monthly", getMonthlyRevenue); //year
+router.get("/dashboard/bookings/monthly", getMonthlyBookings); //year
 //Bhanwi's routes end here
-router.get("/topbranches", authenticate,authorize(["admin", "branch"]), topBranches);
-router.get("/topslots", authenticate,authorize(["admin", "branch"]), topSlots);
-router.get("/userdashboard/:userId", authenticate, getUserDashboard);
+router.get("/topbranches", authenticate, topBranches);
+router.get("/topslots", authenticate, topSlots);
 
 export default router;

@@ -18,6 +18,10 @@ import dashboardRoute from "./routes/dashboardRoutes.js";
 import { initSocket } from "./middleware/sockets.js";
 import otpRoutes from "./routes/otpVerificationRoutes.js";
 import "./scheduler/retryScheduler.js";
+import priceRoutes from "./routes/priceRoute.js";
+
+
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -59,6 +63,7 @@ app.use("/api/branch-secrets", branchSecretRoutes);
 app.use("/api/slots", slotRoutes);
 app.use("/api", dashboardRoute);
 app.use("/api/otp", otpRoutes);
+app.use("/api", priceRoutes);
 
 // Initialize Socket.IO
 initSocket(server);

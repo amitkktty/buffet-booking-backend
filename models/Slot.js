@@ -1,11 +1,11 @@
 import mongoose from "mongoose";
-import { v4 as uuidv4 } from "uuid";
+import generateUniqueId from "../utils/uniqueIdGenerator.js";
 
 const slotSchema = new mongoose.Schema(
   {
     slotUUID: {
       type: String,
-      default: () => uuidv4(),
+      default: () => generateUniqueId('SS'),
       unique: true,
     },
     branchUUID: {
@@ -54,6 +54,22 @@ const slotSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true,
+    },
+    totalTables: {
+      type: Number,
+      validate: {
+        validator: Number.isInteger,
+        message: "{VALUE} is not an integer value",
+      },
+      required: true,
+    },
+    availableTables: {
+      type: Number,
+      validate: {
+        validator: Number.isInteger,
+        message: "{VALUE} is not an integer value",
+      },
+      required: true,
     },
     totalOnlineBookings: {
       type: Number,

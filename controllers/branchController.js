@@ -4,6 +4,7 @@ import Slot from "../models/Slot.js";
 import BranchSecret from "../models/BranchSecret.js";
 import fs from "fs";
 import path from "path";
+import price from "../models/price.js";
 
 // CREATE a new branch (super admin only)
 export const createBranch = async (req, res) => {
@@ -414,10 +415,12 @@ export const getAllBranchesBasicInfo = async (req, res) => {
       { isActive: true },
       "branchUUID name contact"
     );
+   
     res.status(200).json({
       status: "success",
       message: "Basic branch info fetched",
       data: branches,
+
     });
   } catch (error) {
     res.status(500).json({

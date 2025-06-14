@@ -1,13 +1,17 @@
 import mongoose from "mongoose";
-import { v4 as uuidv4 } from "uuid";
+import generateUniqueId from "../utils/uniqueIdGenerator.js";
 
 const bookingSchema = new mongoose.Schema(
   {
     id: {
       type: String,
-      default: () => `SB-${uuidv4()}`,
+      default: () => generateUniqueId('SB'),
     },
     branchUUID: {
+      type: String,
+      default: "",   
+    },
+    slotUUID: {
       type: String,
       default: "",
     },
@@ -74,6 +78,10 @@ const bookingSchema = new mongoose.Schema(
     remark: {
       type: String,
       default: "",
+    },
+    friendId: {
+      type: String,
+      default: ""
     },
     isOnline: {
       type: Boolean,

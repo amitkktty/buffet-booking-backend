@@ -1,10 +1,10 @@
 import mongoose from "mongoose";
-import { v4 as uuidv4 } from "uuid";
+import generateUniqueId from "../utils/uniqueIdGenerator.js";
 
 const paymentHistorySchema = new mongoose.Schema ({
   id: {
     type: String,
-    default: () => `Pay-${uuidv4()}`,
+    default: () => generateUniqueId('SP'),    
   },
   bookingId: {
     type: String,

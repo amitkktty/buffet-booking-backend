@@ -1,5 +1,5 @@
 import Branch from "../models/Branch.js";
-import UserModel from "../models/userRegister.js";
+import User from "../models/userRegister.js";
 import bcrypt from "bcryptjs";
 import { generateOtp } from "../utils/otpGenerator.js";
 import { smsTemplates } from "../utils/smsTemplates.js";
@@ -9,8 +9,6 @@ import emailTemplates from "../utils/emailTemplates.js";
 
 export const sendVerificationCode = async (req, res) => {
   const { phone } = req.body;
-  console.log("body:", req.body);
-  console.log("phone:", phone);
 
   try {
     
@@ -67,7 +65,7 @@ export const verifyCode = async (req, res) => {
   const { phone, code } = req.body;
 
   try {
-    const user = await UserModel.findOne({ phone });
+    const user = await User.findOne({ phone });
 
     if (!user) {
       return res.status(404).json({
@@ -107,7 +105,7 @@ export const verifyCode = async (req, res) => {
 };
 
 export const sendResetPasswordCode = async (phone) => {
-  const user = await UserModel.findOne({ phone });
+  const user = await User.findOne({ phone });
   const branch = await Branch.findOne({ contact: phone });
 
   if (!user && !branch) throw new Error("User or Branch not found");
@@ -135,11 +133,11 @@ export const sendResetPasswordCode = async (phone) => {
 
   if (user) {
     user.verificationCode = code;
-    user.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
+    user.verificationCodeExpire = Date.now() + 90 * 1000;
     await user.save();
   } else if (branch) {
     branch.verificationCode = code;
-    branch.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
+    branch.verificationCodeExpire = Date.now() + 90 * 1000;
     await branch.save();
   }
 
@@ -152,7 +150,7 @@ export const verifyResetCodeAndSetPassword = async ({
   newPassword,
 }) => {
   // Find User or Branch based on phone
-  const user = await UserModel.findOne({ phone });
+  const user = await User.findOne({ phone });
   const branch = await Branch.findOne({ contact: phone });
 
   const account = user || branch;

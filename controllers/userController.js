@@ -1,7 +1,8 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import Booking from "../models/userBooking.js";
 import Branch from "../models/Branch.js";
-import UserModel from "../models/userRegister.js";
+import User from "../models/userRegister.js";
 import {
   sendResetPasswordCode,
   verifyResetCodeAndSetPassword
@@ -12,30 +13,25 @@ const setCookies = (res, token) => {
 
   res.cookie("reqToken", token, {
     httpOnly: false,
-    secure: isProduction, // true in prod, false in dev
-    sameSite: isProduction ? "None" : "Lax", // None in prod for cross-site cookies
-    maxAge: 2 *60*24* 60 * 1000, // 2 days
+    secure: isProduction, 
+    sameSite: isProduction ? "None" : "Lax", 
+    maxAge: 2 *60*24* 60 * 1000,
   });
 };
 
 
-
-// user registration
 export const registerUser = async (req, res) => {
   try {
     const { name, phone, password } = req.body;
-
-    const existingUser = await UserModel.findOne({ phone });
+    const existingUser = await User.findOne({ phone });
     if (existingUser)
       return res.status(400).json({ message: "Phone already registered" });
-
-    // If user didn't provide password, generate a random one
     let plainPassword = password;
     if (!plainPassword) {
       plainPassword = `Pass-${Math.random().toString(36).slice(-4)}`;
     }
     const hashedPassword = await bcrypt.hash(plainPassword, 10);
-    const newUser = new UserModel({
+    const newUser = new User({
       name,
       phone,
       password: hashedPassword,
@@ -53,7 +49,7 @@ export const registerUser = async (req, res) => {
     res.status(201).json({
       message: "User registered successfully",
       user: newUser,
-      generatedPassword: password ? undefined : plainPassword,
+      // generatedPassword: password ? undefined : plainPassword,
     });
   } catch (error) {
     res
@@ -62,12 +58,12 @@ export const registerUser = async (req, res) => {
   }
 };
 
-// login user
+
 export const loginUser = async (req, res) => {
   const { phone, password } = req.body;
 
   try {
-    let user = await UserModel.findOne({ phone });
+    let user = await User.findOne({ phone });
 
     if (user) {
 
@@ -104,6 +100,7 @@ export const loginUser = async (req, res) => {
         const payload = {
           id: branch.branchUUID,
           role: branch.role || "branch",
+          isActive: branch.isActive
         };
         const token = jwt.sign(payload, process.env.SECRET_KEY, {
           expiresIn: "2d",
@@ -132,10 +129,11 @@ export const loginUser = async (req, res) => {
   }
 };
 
+
 export const getprofile = async (req, res) => {
   const { id } = req.params;
   try {
-    let user = await UserModel.findOne({ id });
+    let user = await User.findOne({ id });
     if (user) {
       res.status(200).json({
         message: "User Profile details",
@@ -158,7 +156,6 @@ export const getprofile = async (req, res) => {
     }
 
     let branch = await Branch.findOne({ branchUUID: id });
-  
     if (branch) {
       res.status(200).json({
         message: "Branch Profile details",
@@ -189,7 +186,7 @@ export const getprofile = async (req, res) => {
   }
 };
 
-// forgot password
+
 export const forgotPassword = async (req, res) => {
   const { phone, step, code, newPassword } = req.body;
 
@@ -210,7 +207,7 @@ export const forgotPassword = async (req, res) => {
   }
 };
 
-// update user
+
 export const updateUser = async (req, res) => {
   try {
     const { id } = req.params;
@@ -223,20 +220,20 @@ export const updateUser = async (req, res) => {
     if (saveToData.password) {
       saveToData.password = await bcrypt.hash(saveToData.password, 10);
     }
-    const updatedUser = await UserModel.findOneAndUpdate({ id }, saveToData, {
+    const updatedUser = await User.findOneAndUpdate({ id }, saveToData, {
       new: true,
     });
     res.json({ message: "User updated", user: updatedUser });
   } catch (error) {
     res.status(500).json({ message: "Updation Failed", error: error.message });
-  }
+  } 
 };
 
-// CRUD - delete user
+
 export const deleteUser = async (req, res) => {
   const { id } = req.params;
   try {
-    const userDelete = await UserModel.findOneAndDelete({ id });
+    const userDelete = await User.findOneAndDelete({ id });
     if (!userDelete) {
       return res.status(404).json({ message: "User Not Found" });
     }
@@ -248,7 +245,7 @@ export const deleteUser = async (req, res) => {
   }
 };
 
-// CRUD - get all user
+
 export const getAllUser = async (req, res) => {
   const {
     page = 1,
@@ -268,7 +265,7 @@ export const getAllUser = async (req, res) => {
 
   let isFilterApplied = false;
 
-  // Search by name or email
+ 
   if (search) {
     filter.$or = [
       { name: { $regex: search, $options: "i" } },
@@ -276,8 +273,7 @@ export const getAllUser = async (req, res) => {
     ];
     isFilterApplied = true;
   }
-
-  // Filter by year
+ 
   if (year) {
     const yearStart = new Date(`${year}-01-01 00:00:00`);
     const yearEnd = new Date(`${year}-12-31 23:59:59`);
@@ -294,14 +290,14 @@ export const getAllUser = async (req, res) => {
   }
 
   try {
-    const users = await UserModel.find(filter)
+    const users = await User.find(filter)
       .sort({ createdAt: -1 })
       .skip((pageNum - 1) * limitNum)
       .limit(limitNum);
 
-    const totalUsers = await UserModel.countDocuments(filter);
+    const totalUsers = await User.countDocuments(filter);
 
-    const minMax = await UserModel.aggregate([
+    const minMax = await User.aggregate([
       { $match: { role: "user" } },
       {
         $group: {
@@ -341,9 +337,9 @@ export const getAllUser = async (req, res) => {
 export const getAllUserById = async (req, res) => {
   const { id } = req.params;
   try {
-    const allUser = await UserModel.findOne({ id });
+    const allUser = await User.findOne({ id });
     if (!allUser) {
-      return res.status(404).json({ message: "Unable get User By ID" });
+      return res.status(404).json({ message: "Unable get User By userID" });
     }
     res
       .status(200)
@@ -351,6 +347,44 @@ export const getAllUserById = async (req, res) => {
   } catch (error) {
     res
       .status(500)
-      .json({ message: "Unable to Fetch User By ID", error: error.message });
+      .json({ message: "Unable to Fetch User By userID", error: error.message });
   }
 };
+
+export const getUserByBranchId = async (req, res) => {
+ try {
+   const {branchUUID, startDate, endDate} = req.query;
+  
+  const user = req.user;
+  const filter = {isInfoCompleted: true, bookingStatus: "confirmed",};
+
+  if (user.role === "branch")
+  {
+    filter.branchUUID = user.id;
+  }
+  else 
+  {
+    if(branchUUID)
+    {
+      filter.branchUUID = branchUUID;
+    }
+  }
+    if (startDate && endDate) {
+      const start = new Date(`${startDate} 00:00:00`);
+      const end = new Date(`${endDate} 23:59:59`);
+      filter.bookDate = { $gte: start, $lte: end };
+}
+
+
+const bookings = await Booking.find(filter); 
+
+    res.status(200).json({
+      message: "Confirmed bookings fetched successfully",
+      bookings,
+    });
+}
+ catch (error) {
+  res.status(500).json({message: "booking unable to fetched", error: error.message});
+  
+ }
+}

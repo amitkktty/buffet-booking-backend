@@ -798,4 +798,89 @@ export const updateAllSlotsByStartAndEndDate = async (req, res) => {
     return res.status(500).json({ message: "Internal Server Error" });
   }
 };
+  
+// Generate Gap Slots
+export const generateGapSlots = async (req, res) => {
+  try {
+    const addDays = (date, days) => {
+      const d = new Date(date);
+      d.setDate(d.getDate() + days);
+      return d;
+    };
+    const formatDate = (date) => date.toISOString().split("T")[0];
+
+    const today = new Date();
+    const endDate = addDays(today, 90);
+
+    const branches = await Branch.find({ isActive: true });
+
+    if (!branches.length) {
+      return res.status(404).json({ status: "error", message: "No active branches found." });
+    }
+
+    let totalSlotsCreated = 0;
+
+    for (const branch of branches) {
+      const allSlots = await Slot.find({ branchUUID: branch.branchUUID }).lean();
+
+      const slotGroups = {};
+
+      // Group by slotTime
+      allSlots.forEach((slot) => {
+        const key = slot.slotTime;
+        if (!slotGroups[key]) slotGroups[key] = [];
+        slotGroups[key].push(slot);
+      });
+
+      for (const slotTime in slotGroups) {
+        const slots = slotGroups[slotTime];
+
+        // Get the latest slot date in this group
+        const latestSlot = slots.reduce((latest, current) =>
+          new Date(current.slotDate) > new Date(latest.slotDate) ? current : latest
+        );
+
+        // Existing date set for this slotTime
+        const existingDatesSet = new Set(slots.map((s) => formatDate(s.slotDate)));
+
+        let cursor = addDays(latestSlot.slotDate, 1);
+        const newSlots = [];
+
+        while (cursor <= endDate) {
+          const cursorStr = formatDate(cursor);
+          if (!existingDatesSet.has(cursorStr)) {
+            newSlots.push({
+              branchUUID: latestSlot.branchUUID,
+              slotDate: new Date(cursor),
+              slotTime: latestSlot.slotTime,
+              durationMinutes: latestSlot.durationMinutes,
+              totalTables: latestSlot.totalTables,
+              availableTables: latestSlot.totalTables,
+              isActive: true,
+            });
+          }
+          cursor = addDays(cursor, 1);
+        }
+
+        if (newSlots.length > 0) {
+          await Slot.insertMany(newSlots);
+          totalSlotsCreated += newSlots.length;
+        }
+      }
+    }
+
+    res.status(200).json({
+      status: "success",
+      message: "Gap slots created for all branches and slot groups.",
+      totalSlotsCreated,
+    });
+  } catch (error) {
+    console.error("Error generating slots:", error);
+    res.status(500).json({
+      status: "error",
+      message: "Internal server error",
+      error: error.message,
+    });
+  }
+};
 
