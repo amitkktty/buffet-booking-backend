@@ -11,10 +11,10 @@ import { authorize } from '../middleware/authorize.js';
 
 const router = express.Router();
 
-// ✅ Static or root-level routes FIRST
+//Static or root-level routes FIRST
 router.post('/', authenticate, authorize(['admin']), createBranchSecret);
 
-// ✅ Dynamic routes LAST
+//  Dynamic routes LAST
 router.get('/:branchUUID', authenticate, authorize(['admin']), getSecretsByBranchUUID);
 router.put('/:branchUUID', authenticate, authorize(['admin']), updateBranchSecret);
 router.delete('/:branchUUID', authenticate, authorize(['admin']), deleteBranchEntry);

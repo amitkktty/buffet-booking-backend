@@ -1,12 +1,13 @@
 import Slot from "../models/Slot.js";
 import Branch from "../models/Branch.js";
+import Booking from "../models/userBooking.js";
 
 // Create new slots for a branch
 export const createSlot = async (req, res) => {
   try {
     const { branchUUID } = req.params;
     const slots = req.body.slots || [req.body];
-    const days = req.body.days || 30;
+    const days = req.body.days || 90;
     const baseDate = req.body.startDate
       ? new Date(req.body.startDate)
       : new Date();
@@ -23,7 +24,8 @@ export const createSlot = async (req, res) => {
     const slotsToInsert = [];
     const seen = new Set();
     const validationErrors = [];
-    const timeRangeRegex = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
+    const timeRangeRegex =
+      /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
 
     for (let index = 0; index < slots.length; index++) {
       const slot = slots[index];
@@ -39,7 +41,8 @@ export const createSlot = async (req, res) => {
 
       if (!slotTime) error.errors.push("Missing 'slotTime'");
       if (totalTables == null) error.errors.push("Missing 'totalTables'");
-      if (availableTables == null) error.errors.push("Missing 'availableTables'");
+      if (availableTables == null)
+        error.errors.push("Missing 'availableTables'");
       if (slotTime && !timeRangeRegex.test(slotTime)) {
         error.errors.push("Invalid 'slotTime' format, expected HH:MM-HH:MM");
       }
@@ -48,7 +51,9 @@ export const createSlot = async (req, res) => {
       const available = Number(availableTables);
 
       if (!isNaN(total) && !isNaN(available) && available > total) {
-        error.errors.push("'availableTables' cannot be greater than 'totalTables'");
+        error.errors.push(
+          "'availableTables' cannot be greater than 'totalTables'"
+        );
       }
 
       if (slotTime && timeRangeRegex.test(slotTime)) {
@@ -213,8 +218,20 @@ export const updateSlot = async (req, res) => {
     const updateData = { ...req.body };
     delete updateData.slotUUID;
 
+      if (
+      "totalOnlineBookings" in updateData ||
+      "totalOfflineBookings" in updateData
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message:
+          "Updation of totalOnlineBookings or totalOfflineBookings is not allowed. These should only be updated through the booking system.",
+      });
+    }
+
     const rangeRegex = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
 
+    // Validate slotTime format and logic
     if (updateData.slotTime) {
       if (!rangeRegex.test(updateData.slotTime)) {
         return res.status(400).json({
@@ -234,6 +251,7 @@ export const updateSlot = async (req, res) => {
       }
     }
 
+    // Fetch current slot
     const currentSlot = await Slot.findOne({ slotUUID });
     if (!currentSlot) {
       return res.status(404).json({
@@ -242,10 +260,68 @@ export const updateSlot = async (req, res) => {
       });
     }
 
+    const online = currentSlot.totalOnlineBookings || 0;
+    const offline = currentSlot.totalOfflineBookings || 0;
+
+    // Prevent updating slotTime if there are bookings
+    if (updateData.slotTime && (online > 0 || offline > 0)) {
+      return res.status(400).json({
+        status: "error",
+        message: "Cannot update slotTime when bookings exist",
+      });
+    }
+
+    // Validate availableTables >= online bookings
+    if (
+      updateData.availableTables !== undefined &&
+      updateData.availableTables < online
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message: "Available tables cannot be less than online bookings",
+      });
+    }
+
+    // Validate totalTables >= total bookings
+    if (
+      updateData.totalTables !== undefined &&
+      updateData.totalTables < online + offline
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message: "Total tables cannot be less than total bookings",
+      });
+    }
+
+    // Recalculate isActive if table counts are changing
+    const newTotalTables =
+      updateData.totalTables !== undefined
+        ? updateData.totalTables
+        : currentSlot.totalTables;
+
+    const newAvailableTables =
+      updateData.availableTables !== undefined
+        ? updateData.availableTables
+        : currentSlot.availableTables;
+
+    if (
+      updateData.totalTables !== undefined ||
+      updateData.availableTables !== undefined
+    ) {
+      updateData.isActive = online + offline < newTotalTables;
+    }
+
+    // Normalize slotDate (optional best practice)
+    if (updateData.slotDate) {
+      const date = new Date(updateData.slotDate);
+      date.setUTCHours(0, 0, 0, 0);
+      updateData.slotDate = date;
+    }
+
+    // Prevent duplicate slotTime + slotDate + branchUUID
     const newSlotTime = updateData.slotTime || currentSlot.slotTime;
     const newSlotDate = updateData.slotDate || currentSlot.slotDate;
 
-    // Conflict check (prevent duplicate date+time for same branch)
     const conflict = await Slot.findOne({
       branchUUID: currentSlot.branchUUID,
       slotDate: newSlotDate,
@@ -260,27 +336,14 @@ export const updateSlot = async (req, res) => {
       });
     }
 
-    const totalTables =
-      updateData.totalTables !== undefined
-        ? updateData.totalTables
-        : currentSlot.totalTables;
-
-    const availableTables =
-      updateData.availableTables !== undefined
-        ? updateData.availableTables
-        : currentSlot.availableTables;
-
-    if (availableTables > totalTables) {
-      return res.status(400).json({
-        status: "error",
-        message: "Available tables cannot exceed total tables",
-      });
-    }
-
-    const updatedSlot = await Slot.findOneAndUpdate({ slotUUID }, updateData, {
-      new: true,
-      runValidators: true,
-    });
+    const updatedSlot = await Slot.findOneAndUpdate(
+      { slotUUID },
+      { $set: updateData },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
 
     return res.json({
       status: "success",
@@ -377,56 +440,143 @@ export const bulkUpdateSlots = async (req, res) => {
     const { branchUUID } = req.params;
     const updateData = req.body;
 
+    console.log("Incoming updateData:", updateData);
+
+    // Disallow certain fields
     if ("slotTime" in updateData || "slotDate" in updateData) {
       return res.status(400).json({
         status: "error",
         message:
-          "Bulk update of slotTime or slotDate is not allowed due to uniqueness constraints. Update individually.",
+          "Bulk update of slotTime or slotDate is not allowed due to uniqueness constraints. Update them individually.",
       });
     }
 
-    const result = await Slot.updateMany({ branchUUID }, updateData, {
-      runValidators: true,
-    });
+    if (
+      "totalOnlineBookings" in updateData ||
+      "totalOfflineBookings" in updateData
+    ) {
+      return res.status(400).json({
+        status: "error",
+        message:
+          "Updation of totalOnlineBookings or totalOfflineBookings is not allowed. These should only be updated through the booking system.",
+      });
+    }
+
+    const slots = await Slot.find({ branchUUID });
+    if (slots.length === 0) {
+      console.warn(`No slots found for branchUUID: ${branchUUID}`);
+    }
+
+    let modifiedCount = 0;
+
+    for (const slot of slots) {
+      const totalBookings =
+        slot.totalOnlineBookings + slot.totalOfflineBookings;
+
+      // Booking constraints
+      if (
+        updateData.availableTables !== undefined &&
+        updateData.availableTables < slot.totalOnlineBookings
+      ) {
+        console.warn(
+          `Skipping slot ${slot.slotUUID}: availableTables (${updateData.availableTables}) < totalOnlineBookings (${slot.totalOnlineBookings})`
+        );
+        continue;
+      }
+
+      if (
+        updateData.totalTables !== undefined &&
+        updateData.totalTables < totalBookings
+      ) {
+        console.warn(
+          `Skipping slot ${slot.slotUUID}: totalTables (${updateData.totalTables}) < totalBookings (${totalBookings})`
+        );
+        continue;
+      }
+
+      const updatedSlot = { ...slot.toObject(), ...updateData };
+
+      // Auto-update isActive flag
+      const totalTables =
+        updateData.totalTables !== undefined
+          ? updateData.totalTables
+          : slot.totalTables;
+
+      const updatedBookings =
+        slot.totalOnlineBookings + slot.totalOfflineBookings;
+
+      updatedSlot.isActive = updatedBookings < totalTables;
+
+      console.log(
+        `Updating slot ${slot.slotUUID} with data:`,
+        JSON.stringify(updatedSlot)
+      );
+
+      const result = await Slot.updateOne(
+        { slotUUID: slot.slotUUID },
+        updatedSlot,
+        { runValidators: true }
+      );
+
+      if (result.modifiedCount > 0) {
+        modifiedCount++;
+      } else {
+        console.warn(
+          `Slot ${slot.slotUUID} matched but not modified. Possible identical data.`
+        );
+      }
+    }
 
     return res.json({
       status: "success",
-      message: `Updated ${result.modifiedCount} slot(s)`,
-      data: result,
+      message: `Updated ${modifiedCount} slot(s)`,
     });
   } catch (error) {
+    console.error("Error during bulkUpdateSlots:", error);
     res.status(500).json({
       status: "error",
       message: "Error bulk updating slots",
-      data: error,
+      data: error.message || error,
     });
   }
 };
+
 
 // Delete a slot by slotUUID
 export const deleteSlot = async (req, res) => {
   try {
     const { slotUUID } = req.params;
 
-    const deleted = await Slot.findOneAndDelete({ slotUUID });
+    const slot = await Slot.findOne({ slotUUID });
 
-    if (!deleted) {
+    if (!slot) {
       return res.status(404).json({
         status: "error",
         message: "Slot not found",
       });
     }
 
+    const existingBookings = await Booking.findOne({ slotUUID });
+
+    if (existingBookings) {
+      return res.status(400).json({
+        status: "error",
+        message: "Cannot delete slot with existing bookings",
+      });
+    }
+
+    await Slot.deleteOne({ slotUUID });
+
     return res.json({
       status: "success",
       message: "Slot deleted successfully",
-      data: deleted,
+      data: slot,
     });
   } catch (error) {
     res.status(500).json({
       status: "error",
       message: "Error deleting slot",
-      data: error,
+      data: error.message || error,
     });
   }
 };
@@ -443,3 +593,209 @@ export const slotBasicDetailsByBranchId = async (req, res) => {
     res.status(500).json({ success: false, message: "Server Error" });
   }
 };
+
+export const deleteAllSlotsByStartAndEndDate = async (req, res) => {
+  try {
+    const { branchUUID, slotTime, startDate, endDate } = req.body;
+
+    if (!branchUUID || !slotTime) {
+      return res.status(400).json({
+        message: "branchUUID and slotTime are required",
+      });
+    }
+
+    const branch = await Branch.findOne({ branchUUID });
+    if (!branch) {
+      return res.status(404).json({ message: "Branch not found." });
+    }
+
+    const start = startDate ? new Date(startDate) : new Date();
+    const end = endDate ? new Date(endDate) : undefined;
+
+    const query = {
+      branchUUID,
+      slotTime,
+      slotDate: { $gte: start },
+    };
+    if (end) query.slotDate.$lte = end;
+
+    const slots = await Slot.find(query);
+    const slotUUIDs = slots.map((slot) => slot.slotUUID);
+
+    const bookings = await Booking.find({ slotUUID: { $in: slotUUIDs } });
+
+    const bookingsBySlotUUID = bookings.reduce((acc, booking) => {
+      if (!acc[booking.slotUUID]) acc[booking.slotUUID] = [];
+      acc[booking.slotUUID].push(booking.id);
+      return acc;
+    }, {});
+
+    const slotsToDelete = [];
+    const blockedSlots = [];
+
+    for (const slot of slots) {
+      const bookingUUIDs = bookingsBySlotUUID[slot.slotUUID] || [];
+
+      if (bookingUUIDs.length > 0) {
+        blockedSlots.push({
+          slotUUID: slot.slotUUID,
+          slotDate: slot.slotDate,
+          slotTime: slot.slotTime,
+          bookingUUIDs,
+          message: "Slot has existing user bookings and was not deleted.",
+        });
+      } else {
+        slotsToDelete.push(slot.slotUUID);
+      }
+    }
+
+    await Slot.deleteMany({ slotUUID: { $in: slotsToDelete } });
+
+    return res.json({
+      message: `${slotsToDelete.length} slot(s) deleted successfully.`,
+      deletedCount: slotsToDelete.length,
+      deletedSlotUUIDs: slotsToDelete,
+      blockedSlots,
+    });
+  } catch (error) {
+    console.error("Delete error:", error);
+    return res.status(500).json({ message: "Internal Server Error" });
+  }
+};
+
+export const updateAllSlotsByStartAndEndDate = async (req, res) => {
+  try {
+    const { branchUUID, slotTime, startDate, endDate, updateData } = req.body;
+
+    delete updateData.totalOnlineBookings;
+    delete updateData.totalOfflineBookings;
+
+    if (!branchUUID || !slotTime || !updateData) {
+      return res.status(400).json({
+        message: "branchUUID, slotTime and updateData are required",
+      });
+    }
+
+    const branch = await Branch.findOne({ branchUUID });
+    if (!branch) {
+      return res.status(404).json({ message: "Branch not found." });
+    }
+
+    const start = startDate ? new Date(startDate) : new Date();
+    const end = endDate ? new Date(endDate) : undefined;
+
+    const query = {
+      branchUUID,
+      slotTime,
+      slotDate: { $gte: start },
+    };
+
+    if (end) query.slotDate.$lte = end;
+
+    const slots = await Slot.find(query);
+    const slotUUIDs = slots.map((s) => s.slotUUID);
+
+    const bookings = await Booking.find({ slotUUID: { $in: slotUUIDs } });
+
+    const bookingsBySlotUUID = bookings.reduce((acc, booking) => {
+      if (!acc[booking.slotUUID]) acc[booking.slotUUID] = [];
+      acc[booking.slotUUID].push(booking.id);
+      return acc;
+    }, {});
+
+    const blockedSlots = [];
+    let updatedCount = 0;
+
+    for (const slot of slots) {
+      const bookingUUIDs = bookingsBySlotUUID[slot.slotUUID] || [];
+      const hasBookings = bookingUUIDs.length > 0;
+
+      // Block slotTime update if bookings exist
+      if (
+        hasBookings &&
+        updateData.slotTime !== undefined &&
+        updateData.slotTime !== slot.slotTime
+      ) {
+        blockedSlots.push({
+          slotUUID: slot.slotUUID,
+          bookingUUIDs,
+          message: "Cannot change slotTime for slot with existing bookings.",
+        });
+        continue;
+      }
+
+      const totalBookings = slot.totalOnlineBookings + slot.totalOfflineBookings;
+
+      const availableTables =
+        updateData.availableTables !== undefined
+          ? updateData.availableTables
+          : slot.availableTables;
+
+      const totalTables =
+        updateData.totalTables !== undefined
+          ? updateData.totalTables
+          : slot.totalTables;
+
+      // ❌ Validation 1: availableTables must not be < totalOnlineBookings
+      if (
+        updateData.availableTables !== undefined &&
+        availableTables < slot.totalOnlineBookings
+      ) {
+        blockedSlots.push({
+          slotUUID: slot.slotUUID,
+          bookingUUIDs,
+          message: "Available tables cannot be less than current online bookings.",
+        });
+        continue;
+      }
+
+      // ❌ Validation 2: totalTables must not be < total bookings
+      if (
+        updateData.totalTables !== undefined &&
+        totalTables < totalBookings
+      ) {
+        blockedSlots.push({
+          slotUUID: slot.slotUUID,
+          bookingUUIDs,
+          message: "Total tables cannot be less than the sum of all bookings.",
+        });
+        continue;
+      }
+
+      // ✅ Recompute isActive if needed
+      let newIsActive = slot.isActive;
+      if (
+        updateData.totalTables !== undefined ||
+        updateData.totalOnlineBookings !== undefined ||
+        updateData.totalOfflineBookings !== undefined
+      ) {
+        const updatedOnline = updateData.totalOnlineBookings ?? slot.totalOnlineBookings;
+        const updatedOffline = updateData.totalOfflineBookings ?? slot.totalOfflineBookings;
+        const totalUpdatedBookings = updatedOnline + updatedOffline;
+        newIsActive = totalUpdatedBookings >= totalTables ? false : true;
+      }
+
+      const updatedSlotData = {
+        ...updateData,
+        isActive: newIsActive,
+      };
+
+      await Slot.findOneAndUpdate(
+        { slotUUID: slot.slotUUID },
+        { $set: updatedSlotData },
+        { runValidators: true }
+      );
+
+      updatedCount++;
+    }
+
+    return res.json({
+      message: `${updatedCount} slot(s) updated successfully.`,
+      blockedSlots,
+    });
+  } catch (err) {
+    console.error("Update error:", err);
+    return res.status(500).json({ message: "Internal Server Error" });
+  }
+};
+

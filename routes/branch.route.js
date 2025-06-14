@@ -20,7 +20,7 @@ const branchPhotoUpload = upload("branch");
 router.post(
   "/",
   authenticate,
-  // authorize(["admin"]),
+  authorize(["admin"]),
   branchPhotoUpload.single("displayPhoto"),
   createBranch
 );
@@ -42,21 +42,21 @@ router.post(
 router.put(
   "/:branchUUID",
   authenticate,
-  // authorize(["admin"]),
+  authorize(["admin"]),
   branchPhotoUpload.single("displayPhoto"),
   updateBranchAllDetails
 );
 
 router.delete("/:branchUUID",
    authenticate, 
-  //  authorize(["admin"]),
+   authorize(["admin"]),
     deleteBranch);
 
 // Place LAST: dynamic route
 router.get(
   "/:branchUUID",
   authenticate,
-  // authorize(["user", "admin", "branch"]),
+  authorize(["user", "admin", "branch"]),
   getBranchByUUID
 );
 

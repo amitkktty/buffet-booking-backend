@@ -105,7 +105,7 @@ export const createBranch = async (req, res) => {
       const [, sh, sm, eh, em] = slotTime.match(timeRangeRegex).map(Number);
       if (eh * 60 + em <= sh * 60 + sm) continue;
 
-      const loopTime = days || 30;
+      const loopTime = days || 90;
 
       for (let i = 0; i < loopTime; i++) {
         const slotDate = new Date(baseDate);
@@ -336,7 +336,7 @@ export const getBranchByUUID = async (req, res) => {
       });
     }
 
-    const slots = await Slot.find({ branchUUID, isActive: true }).sort({
+    const slots = await Slot.find({ branchUUID}).sort({
       slotTime: 1,
     });
 

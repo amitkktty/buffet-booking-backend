@@ -7,6 +7,8 @@ import {
   updateSlot,
   bulkUpdateSlots,
   deleteSlot,
+  deleteAllSlotsByStartAndEndDate,
+  updateAllSlotsByStartAndEndDate,
 } from "../controllers/slotController.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorize } from "../middleware/authorize.js";
@@ -18,13 +20,13 @@ router.get("/branch/:branchUUID", authenticate, getSlotsByBranch);
 router.patch(
   "/branch/:branchUUID",
   authenticate,
-  // authorize(["admin", "branch"]),
+  authorize(["admin", "branch"]),
   bulkUpdateSlots
 );
 router.post(
   "/:branchUUID",
   authenticate,
-  //  authorize(['admin', 'branch']),
+   authorize(['admin', 'branch']),
   createSlot
 );
 
@@ -35,20 +37,32 @@ router.get("/branch/:branchUUID/date", authenticate, getSlotsByBranchByDate);
 router.get(
   "/:slotUUID",
   authenticate,
-  // authorize(["admin", "branch"]),
+  authorize(["admin", "branch"]),
   getSlotById
 );
 router.patch(
   "/:slotUUID",
   authenticate,
-  // authorize(["admin", "branch"]),
+  authorize(["admin", "branch"]),
   updateSlot
 );
 router.delete(
   "/:slotUUID",
   authenticate,
-  // authorize(["admin", "branch"]),
+  authorize(["admin", "branch"]),
   deleteSlot
+);
+router.delete(
+  "/bulk/delete",
+  authenticate,
+  authorize(["admin", "branch"]),
+  deleteAllSlotsByStartAndEndDate
+);
+router.patch(
+  "/bulk/update",
+  authenticate,
+  authorize(["admin", "branch"]),
+  updateAllSlotsByStartAndEndDate
 );
 
 export default router;

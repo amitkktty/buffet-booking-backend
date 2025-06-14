@@ -566,14 +566,14 @@ export const topSlots = async(req, res) => {
 
 export const getMonthlyBookings = async (req, res) => {
   try {
-    const { role, branchUUID, year } = req.query;
+    const { branchUUID, year } = req.query;
+    const role = req.user.role;
 
-    // Validate role
+      // Allow only admin and branch roles
     if (role !== "admin" && role !== "branch") {
       return res.status(403).json({ message: "Access denied" });
     }
-
-    // Use current year if not provided
+      // Use current year if not provided
     const selectedYear = parseInt(year) || new Date().getFullYear();
 
     // Base match condition
@@ -632,7 +632,8 @@ export const getMonthlyBookings = async (req, res) => {
 
 export const getMonthlyRevenue = async (req, res) => {
   try {
-    const { role, branchUUID, year } = req.query;
+    const { branchUUID, year } = req.query;
+    const role = req.user.role;
 
     // Allow only admin and branch roles
     if (role !== "admin" && role !== "branch") {

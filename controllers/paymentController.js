@@ -11,6 +11,12 @@ import {
   notifyBranchSockets,
   userSockets,
 } from "../middleware/sockets.js";
+import { sendSMS } from "../utils/smsService.js";
+import { sendMail } from "../utils/emailService.js";
+import { smsTemplates } from "../utils/smsTemplates.js";
+import emailTemplates from "../utils/emailTemplates.js";
+import Branch from "../models/Branch.js";
+import { convertTimeRangeTo12Hour } from "../utils/convertTimeto12HrFormat.js";
 
 // Step A: Create Razorpay Order (Per-Branch)
 export const createOrder = async (req, res) => {
@@ -118,8 +124,67 @@ export const verifyPayment = async (req, res) => {
     booking.isOnline = bookingData.isOnline === "yes";
     await booking.save(); // triggers isInfoCompleted pre-save hook
 
+    // Get branch details for notifications
+    const branch = await Branch.findOne({ branchUUID });
+    if (!branch) {
+      throw new Error("Branch not found");
+    }
+
+    // Send SMS notification for successful payment
+    if (isValid) {
+      // Convert time to 12-hour format
+      const formattedTimeSlot = convertTimeRangeTo12Hour(booking.timeSlot);
+
+      // Send SMS notification
+      try {
+        const smsMessage = smsTemplates.bookingConfirmation(
+          branch.name,
+          booking.adult + (booking.child || 0),
+          new Date(booking.bookingDate).toLocaleDateString(),
+          formattedTimeSlot,
+          branch.contact
+        );
+        const smsResult = await sendSMS(booking.phone, smsMessage, true); // Enable logging for payment confirmations
+        if (smsResult === false) {
+          console.error(`SMS sending failed for payment ${paymentRecord.id}`);
+        } else {
+          console.log(`SMS sent successfully for payment ${paymentRecord.id}`);
+        }
+      } catch (smsError) {
+        console.error(
+          `Error in SMS sending process for payment ${paymentRecord.id}:`,
+          smsError.message
+        );
+      }
+    }
+
+    // Send email if user has email
+    if (booking.email) {
+      try {
+        const emailContent = emailTemplates.bookingConfirmation(
+          booking.name,
+          booking.id,
+          branch.name,
+          new Date(booking.bookingDate).toLocaleDateString(),
+          formattedTimeSlot
+        );
+        await sendMail(
+          booking.email,
+          emailContent.subject,
+          emailContent.text,
+          emailContent.html,
+          true // Enable logging for payment confirmations
+        );
+        console.log(`Email sent successfully to ${booking.email}`);
+      } catch (emailError) {
+        console.error(
+          `Failed to send email to ${booking.email}:`,
+          emailError.message
+        );
+      }
+    }
+
     // Get Socket.IO instance
-    const io = getIO();
 
     // Prepare notification message
     const notification = {
@@ -130,9 +195,8 @@ export const verifyPayment = async (req, res) => {
       },
     };
 
-   
-    notifyBranchSockets(booking.branchUUID,'bookingCreated',notification)
-    notifyAllAdmins("notificationAdmin",notification)
+    notifyBranchSockets(booking.branchUUID, "bookingCreated", notification);
+    notifyAllAdmins("notificationAdmin", notification);
 
     return res.status(200).json({
       success: true,

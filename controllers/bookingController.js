@@ -1,22 +1,25 @@
 import { v4 as uuidv4 } from "uuid";
-import PaymentHistory from "../models/paymentHistory.js";
+import {
+  notifyAllAdmins,
+  notifyBranchSockets,
+  notifyUserSockets,
+} from "../middleware/sockets.js";
+import {
+  default as PaymentHistory,
+  default as paymentHistory,
+} from "../models/paymentHistory.js";
 import Booking from "../models/userBooking.js";
 import UserModel from "../models/userRegister.js";
 import {
   sendVerificationCode,
   verifyCode,
 } from "../services/verficationService.js";
-import paymentHistory from "../models/paymentHistory.js";
-import {
-  adminSockets,
-  branchSockets,
-  emitSlotUpdate,
-  getIO,
-  notifyAllAdmins,
-  notifyBranchSockets,
-  notifyUserSockets,
-  userSockets,
-} from "../middleware/sockets.js";
+import { smsTemplates } from "../utils/smsTemplates.js";
+import { sendSMS } from "../utils/smsService.js";
+import { sendMail } from "../utils/emailService.js";
+import Branch from "../models/Branch.js";
+import { convertTimeRangeTo12Hour } from "../utils/convertTimeto12HrFormat.js";
+import emailTemplates from "../utils/emailTemplates.js";
 
 // partial booking
 export const partialBooking = async (req, res) => {
@@ -344,7 +347,6 @@ export const getAllBooking = async (req, res) => {
   }
 };
 
-
 // get booking by ID
 export const getBookingById = async (req, res) => {
   const { id } = req.params;
@@ -380,7 +382,7 @@ export const getBookingById = async (req, res) => {
 // delete booking by ID
 export const deleteBooking = async (req, res) => {
   const { id } = req.params;
- 
+
   try {
     const booking = await Booking.findOneAndDelete({ id });
     if (!booking) {
@@ -481,26 +483,81 @@ export const bookingConfirmation = async (req, res) => {
 
     await booking.save();
 
-  
+    //Bhanwi SMS and Mail starts
+
+    // Get branch details for notifications
+    const branch = await Branch.findOne({ branchUUID: booking.branchUUID });
+    if (!branch) {
+      throw new Error("Branch not found");
+    }
+
+    // Convert time to 12-hour format
+    const formattedTimeSlot = convertTimeRangeTo12Hour(booking.timeSlot);
+
+    // Send SMS notification
+    try {
+      const smsMessage = smsTemplates.bookingConfirmation(
+        branch.name,
+        booking.adult + (booking.child || 0),
+        new Date(booking.bookingDate).toLocaleDateString(),
+        formattedTimeSlot,
+        branch.contact
+      );
+      const smsResult = await sendSMS(booking.phone, smsMessage, true);
+      if (smsResult === false) {
+        console.error(`SMS sending failed for booking ${booking.id}`);
+      } else {
+        console.log(`SMS sent successfully for booking ${booking.id}`);
+      }
+    } catch (smsError) {
+      console.error(`Error in SMS sending process for booking ${booking.id}:`, smsError.message);
+    }
+
+    // Send email if user has email
+    if (booking.email) {
+      try {
+        const emailContent = emailTemplates.bookingConfirmation(
+          booking.name,
+          booking.id,
+          branch.name,
+          new Date(booking.bookingDate).toLocaleDateString(),
+          formattedTimeSlot
+        );
+        await sendMail(
+          booking.email,
+          emailContent.subject,
+          emailContent.text,
+          emailContent.html,
+          true
+        );
+        console.log(`Email sent successfully to ${booking.email}`);
+      } catch (emailError) {
+        console.error(`Failed to send email to ${booking.email}:`, emailError.message);
+        // Don't throw error, continue with the rest of the process
+      }
+    }
+
+    //Bhanwi SMS and Mail ends
+
     // Prepare notification message
     const notification = {
       message: `Booking ${booking.id} has been updated.`,
       data: booking,
     };
 
-    const removeBookingID= {
+    const removeBookingID = {
       message: `Booking ${booking.id} has been ${booking.bookingStatus}.`,
       data: booking.id,
     };
 
     // Notify user if connected
-    notifyUserSockets(booking.userId,"bookingUpdated",notification)
+    notifyUserSockets(booking.userId, "bookingUpdated", notification);
 
     if (bookingStatus === "transfer requested") {
-      notifyBranchSockets(booking.branchUUID,"transferRequest",notification)
-    } else{
-      notifyBranchSockets(booking.branchUUID,"removeBooking",removeBookingID)
-      notifyAllAdmins("removeNotificationAdmin",removeBookingID)
+      notifyBranchSockets(booking.branchUUID, "transferRequest", notification);
+    } else {
+      notifyBranchSockets(booking.branchUUID, "removeBooking", removeBookingID);
+      notifyAllAdmins("removeNotificationAdmin", removeBookingID);
     }
 
     res.status(200).json({
@@ -519,8 +576,6 @@ export const bookingConfirmation = async (req, res) => {
         transferSlotId: booking.transferSlotId || null,
       },
     });
-
-    
   } catch (error) {
     res
       .status(500)
@@ -549,7 +604,7 @@ export const createPayment = async (req, res) => {
     booking.payments.push(paymentDetails.id);
     booking.isInfoCompleted = true;
     booking.isOnline = false;
-    booking.bookingStatus = 'confirmed';
+    booking.bookingStatus = "confirmed";
 
     await booking.save();
     res.status(201).json({
@@ -675,8 +730,6 @@ export const addDuePaymentByBookingId = async (req, res) => {
         message: "No previous payment found for this booking ID",
       });
     }
-
-
 
     const {
       userId,
