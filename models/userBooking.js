@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 import generateUniqueId from "../utils/uniqueIdGenerator.js";
 
-
 const bookingSchema = new mongoose.Schema(
   {
     id: {
@@ -16,16 +15,20 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    slotUUID: {
+      type: String,
+      default: "",
+    },
     transferBranchId: {
       type: String,
       default: "",
     },
-    timeSlot : {
+    timeSlot: {
       type: String,
       default: "",
     },
     transferSlotId: {
-    type: String,
+      type: String,
       default: "",
     },
     name: {
@@ -67,12 +70,12 @@ const bookingSchema = new mongoose.Schema(
       type: Date,
       default: "",
     },
-   
+
     bookDate: {
       type: Date,
       default: Date.now,
     },
-    remark : {
+    remark: {
       type: String,
       default: "",
     },
@@ -90,7 +93,7 @@ const bookingSchema = new mongoose.Schema(
       default: "pending",
     },
     payments: [],
-    
+
     isInfoCompleted: {
       type: Boolean,
       default: false,
@@ -99,10 +102,7 @@ const bookingSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-
 export default mongoose.model("Booking", bookingSchema);
-
-
 
 // bookingSchema.pre("save", function (next) {
 //   const requiredFields = [

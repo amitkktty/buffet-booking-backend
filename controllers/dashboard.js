@@ -571,10 +571,12 @@ export const getMonthlyBookings = async (req, res) => {
     const { branchUUID, year } = req.query;
     const role = req.user.role;
 
+    // Validate role
     if (role !== "admin" && role !== "branch") {
       return res.status(403).json({ message: "Access denied" });
     }
 
+    // Use current year if not provided
     const selectedYear = parseInt(year) || new Date().getFullYear();
 
     let matchStage = {
@@ -704,8 +706,8 @@ export const getMonthlyBookings = async (req, res) => {
 
 export const getMonthlyRevenue = async (req, res) => {
   try {
-    const { branchUUID, year } = req.query;
-    const role = req.user.role;
+    const { role, branchUUID, year } = req.query;
+
     // Allow only admin and branch roles
     if (role !== "admin" && role !== "branch") {
       return res.status(403).json({ message: "Access denied" });

@@ -1,18 +1,35 @@
 import Branch from "../models/Branch.js";
 import User from "../models/userRegister.js";
 import bcrypt from "bcryptjs";
+import { generateOtp } from "../utils/otpGenerator.js";
+import { smsTemplates } from "../utils/smsTemplates.js";
+import { sendSMS } from "../utils/smsService.js";
+import { sendMail } from "../utils/emailService.js";
+import emailTemplates from "../utils/emailTemplates.js";
 
 export const sendVerificationCode = async (req, res) => {
   const { phone } = req.body;
 
   try {
-    const code = "1234"; // You can replace this with a random generator
+    
+    const user = await UserModel.findOne({ phone });
+    const branch = !user ? await Branch.findOne({ contact: phone }) : null;
+    if (!user && !branch) {
+      return res.status(404).json({
+        success: false,
+        message: "User or Branch not found",
+      });
+    }
+    const code = generateOtp();
+    const expireDate = new Date(Date.now() + 5 * 60 * 1000);
 
-    // Check for user first
-    const user = await User.findOne({ phone });
+    try {
+      await sendSMS(phone, smsTemplates.otpVerification(code));
+    } catch (error) {
+      throw new Error("Failed to send SMS: " + error.message);
+    }
 
     if (user) {
-      const expireDate = new Date(Date.now() + 90 * 1000); 
       user.verificationCode = code;
       user.verificationCodeExpire = expireDate;
       await user.save();
@@ -24,11 +41,7 @@ export const sendVerificationCode = async (req, res) => {
       });
     }
 
-    // If not a user, check for branch
-    const branch = await Branch.findOne({ contact: phone });
-
     if (branch) {
-      const expireDate = new Date(Date.now() + 90 * 1000); // 5 minutes from now
       branch.verificationCode = code;
       branch.verificationCodeExpire = expireDate;
       await branch.save();
@@ -39,12 +52,6 @@ export const sendVerificationCode = async (req, res) => {
         expiredTime: expireDate.toISOString(),
       });
     }
-
-    // If neither user nor branch is found
-    return res.status(404).json({
-      success: false,
-      message: "User or Branch not found",
-    });
   } catch (error) {
     console.error("Error sending verification code:", error.message);
     return res.status(500).json({
@@ -103,7 +110,26 @@ export const sendResetPasswordCode = async (phone) => {
 
   if (!user && !branch) throw new Error("User or Branch not found");
 
-  const code = "1234";
+  const code = generateOtp();
+
+  try {
+    // Send SMS
+    await sendSMS(phone, smsTemplates.otpVerification(code));
+
+    // Send email if available
+    const email = user?.email || branch?.email;
+    if (email) {
+      const emailContent = emailTemplates.otp(user?.name || branch?.name, code);
+      await sendMail(
+        email,
+        emailContent.subject,
+        emailContent.text,
+        emailContent.html
+      );
+    }
+  } catch (error) {
+    throw new Error("Failed to send verification code: " + error.message);
+  }
 
   if (user) {
     user.verificationCode = code;
