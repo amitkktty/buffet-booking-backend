@@ -1,5 +1,5 @@
 import Branch from "../models/Branch.js";
-import User from "../models/userRegister.js";
+import UserModel from "../models/userRegister.js";
 import bcrypt from "bcryptjs";
 import { generateOtp } from "../utils/otpGenerator.js";
 import { smsTemplates } from "../utils/smsTemplates.js";
@@ -21,7 +21,7 @@ export const sendVerificationCode = async (req, res) => {
       });
     }
     const code = generateOtp();
-    const expireDate = new Date(Date.now() + 5 * 60 * 1000);
+    const expireDate = new Date(Date.now() + 10 * 60 * 1000);
 
     try {
       await sendSMS(phone, smsTemplates.otpVerification(code));
@@ -133,11 +133,11 @@ export const sendResetPasswordCode = async (phone) => {
 
   if (user) {
     user.verificationCode = code;
-    user.verificationCodeExpire = Date.now() + 90 * 1000;
+    user.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
     await user.save();
   } else if (branch) {
     branch.verificationCode = code;
-    branch.verificationCodeExpire = Date.now() + 90 * 1000;
+    branch.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
     await branch.save();
   }
 
