@@ -1,7 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
-import fs from "fs";
-import path from "path";
-import PDFDocument from "pdfkit";
+
 import PaymentHistory from "../models/paymentHistory.js";
 import Booking from "../models/userBooking.js";
 import User from "../models/userRegister.js";
