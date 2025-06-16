@@ -1,8 +1,7 @@
 import cron from "node-cron";
-// scheduler/retryScheduler.js
 import { retryFailedEmails } from "../jobs/retryFailedEmails.js";
-import { retryFailedSMS } from "../jobs/retryFailedSMS.js";
-
+import { retryFailedSMS } from "../jobs/retryFailedSms.js";
+// scheduler/retryScheduler.js
 
 // Every 5 minutes
 cron.schedule("*/5 * * * *", async () => {

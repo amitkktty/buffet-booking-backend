@@ -12,7 +12,7 @@ export const sendVerificationCode = async (req, res) => {
 
   try {
     
-    const user = await UserModel.findOne({ phone });
+    const user = await User.findOne({ phone });
     const branch = !user ? await Branch.findOne({ contact: phone }) : null;
     if (!user && !branch) {
       return res.status(404).json({
