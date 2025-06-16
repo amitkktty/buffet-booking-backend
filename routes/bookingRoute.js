@@ -12,7 +12,7 @@ import {
     updateBooking,
     createPayment,
     getAllPendingBooking,
-    generateReceipt,
+    
     
 } from "../controllers/bookingController.js";
 import { authenticate } from "../middleware/authenticate.js";
@@ -34,7 +34,7 @@ router.post('/confirm/:id', authenticate, authorize(["admin", "branch"]), bookin
 
 router.post('/payment/create/:bookingId', createPayment);
 router.post('/payments/:bookingId', authenticate, addDuePaymentByBookingId);
-router.get("/receipt/:bookingId", generateReceipt);
+
 
 
 export default router;

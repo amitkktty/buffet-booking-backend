@@ -1,7 +1,5 @@
 import { v4 as uuidv4 } from "uuid";
-import fs from "fs";
-import path from "path";
-import PDFDocument from "pdfkit";
+
 import PaymentHistory from "../models/paymentHistory.js";
 import Booking from "../models/userBooking.js";
 import User from "../models/userRegister.js";
@@ -21,7 +19,7 @@ import {
   userSockets,
 } from "../middleware/sockets.js";
 import Slot from "../models/Slot.js";
-import generateReceiptHandler from "../services/receipt.js";
+
 
 // partial booking
 export const partialBooking = async (req, res) => {
@@ -877,11 +875,5 @@ export const addDuePaymentByBookingId = async (req, res) => {
 };
 
 
-export const generateReceipt = async (req, res) => {
-  const { bookingId } = req.params;
 
-  const result = await generateReceiptHandler({ bookingId });
-
-  res.status(result.status).json(result);
-};
 
