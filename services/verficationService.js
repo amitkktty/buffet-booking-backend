@@ -1,11 +1,11 @@
-import Branch from "../models/Branch.js";
-import UserModel from "../models/userRegister.js";
 import bcrypt from "bcryptjs";
-import { generateOtp } from "../utils/otpGenerator.js";
-import { smsTemplates } from "../utils/smsTemplates.js";
-import { sendSMS } from "../utils/smsService.js";
+import Branch from "../models/Branch.js";
+import User from "../models/userRegister.js";
 import { sendMail } from "../utils/emailService.js";
 import emailTemplates from "../utils/emailTemplates.js";
+import { generateOtp } from "../utils/otpGenerator.js";
+import { sendSMS } from "../utils/smsService.js";
+import { smsTemplates } from "../utils/smsTemplates.js";
 
 export const sendVerificationCode = async (req, res) => {
   const { phone } = req.body;
