@@ -413,7 +413,7 @@ export const getAllBranchesBasicInfo = async (req, res) => {
   try {
     const branches = await Branch.find(
       { isActive: true },
-      "branchUUID name contact mapLink authorizedPerson"
+      "branchUUID name contact mapLink authorizedPerson address"
     );
    
     res.status(200).json({
