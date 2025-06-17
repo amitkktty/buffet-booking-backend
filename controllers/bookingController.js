@@ -14,6 +14,8 @@ import Branch from "../models/Branch.js";
 import { convertTimeRangeTo12Hour } from "../utils/convertTimeto12HrFormat.js";
 import emailTemplates from "../utils/emailTemplates.js";
 import Slot from "../models/Slot.js";
+import { notifyAllAdmins, notifyBranchSockets, notifyUserSockets } from "../middleware/sockets.js";
+
 
 
 // partial booking
