@@ -12,7 +12,7 @@ const emailTemplates = {
     subject: `Your Booking at ${branch} is Confirmed!`,
     text: `Hi ${name}, your buffet booking at ${branch} is confirmed for ${date} at ${time}. Booking ID: ${bookingId}.`,
     html: wrapEmail(
-      "Booking Confirmed", "🎉", "#1e90ff",
+      "Booking Confirmed",
       `
         <p style="font-size:16px;">Hi <strong>${name}</strong>,</p>
         <p style="font-size:16px;">Your buffet booking has been confirmed at <strong>${branch}</strong>.</p>

@@ -485,44 +485,45 @@ export const bookingConfirmation = async (req, res) => {
 
     const booking = await Booking.findOne({ id });
     if (!booking) {
-      return res.status(404).json({ message: "Booking not found", error: error.message });
+      return res.status(404).json({ message: "Booking not found" });
     }
-    const slot = await Slot.findOne({slotUUID: bookingStatus === "transfer requested" ? transferSlotId : booking.slotUUID});
+
+    const slot = await Slot.findOne({
+      slotUUID: bookingStatus === "transfer requested" ? transferSlotId : booking.slotUUID,
+    });
 
     if (!slot) {
-      return res.status(404).json({ message: "Slot not found", error: error.message  });
+      return res.status(404).json({ message: "Slot not found" });
     }
 
     const totalGuests = booking.adult + booking.child;
 
     const availableOnline = slot.availableTables - slot.totalOnlineBookings;
-    
     const availableOffline = slot.totalTables - (slot.totalOnlineBookings + slot.totalOfflineBookings);
 
     if (bookingStatus !== "rejected") {
       if (booking.isOnline) {
         if (availableOnline < totalGuests) {
           return res.status(400).json({
-            message: `Only ${availableOnline} online tables available, but ${totalGuests} requested.`, error: error.message 
+            message: `Only ${availableOnline} online tables available, but ${totalGuests} requested.`,
           });
         }
       } else {
         if (availableOffline < totalGuests) {
           return res.status(400).json({
-            message: `Only ${availableOffline} tables available for offline booking, but ${totalGuests} requested.`, error: error.message 
+            message: `Only ${availableOffline} tables available for offline booking, but ${totalGuests} requested.`,
           });
         }
       }
     }
-  
+
     // Validate remark for specific actions
     if (
-      (bookingStatus === "transfer requested" ||
-        bookingStatus === "rejected") &&
+      (bookingStatus === "transfer requested" || bookingStatus === "rejected") &&
       !remark.trim()
     ) {
       return res.status(400).json({
-        message: `Remark is required when booking is ${bookingStatus}`, error: error.message 
+        message: `Remark is required when booking is ${bookingStatus}`,
       });
     }
 
@@ -536,34 +537,17 @@ export const bookingConfirmation = async (req, res) => {
         if (transferSlotId) {
           const prev = booking.slotUUID;
           booking.transferSlotId = prev;
+          booking.slotUUID = transferSlotId;
 
-          const latest = transferSlotId;
-          booking.slotUUID = latest;
-
-          // Decrease from previous slot
           const prevSlot = await Slot.findOne({ slotUUID: prev });
           if (prevSlot && booking.bookingStatus === "confirmed") {
             if (booking.isOnline) {
-              prevSlot.totalOnlineBookings =
-                prevSlot.totalOnlineBookings - totalGuests;
+              prevSlot.totalOnlineBookings -= totalGuests;
             } else {
-              prevSlot.totalOfflineBookings =
-                prevSlot.totalOfflineBookings - totalGuests;
+              prevSlot.totalOfflineBookings -= totalGuests;
             }
             await prevSlot.save();
           }
-
-          // Increase in slot in caseif confirmed by branch talked
-
-          // if (slot) {
-          //   if (booking.isOnline && availableOnline >= totalGuests) {
-          //     slot.totalOnlineBookings = slot.totalOnlineBookings + totalGuests;
-          //   }
-          //   if (!booking.isOnline && availableOffline >= totalGuests) {
-          //     slot.totalOfflineBookings =
-          //       slot.totalOfflineBookings + totalGuests;
-          //   }
-          // }
         }
       }
     } else if (bookingStatus === "rejected") {
@@ -571,9 +555,9 @@ export const bookingConfirmation = async (req, res) => {
       booking.remark = remark;
       if (booking.bookingStatus === "confirmed") {
         if (booking.isOnline) {
-          slot.totalOnlineBookings = slot.totalOnlineBookings - totalGuests;
+          slot.totalOnlineBookings -= totalGuests;
         } else {
-          slot.totalOfflineBookings = slot.totalOfflineBookings - totalGuests;
+          slot.totalOfflineBookings -= totalGuests;
         }
       }
     } else {
@@ -582,41 +566,33 @@ export const bookingConfirmation = async (req, res) => {
       if (transferSlotId) {
         const prev = booking.slotUUID;
         booking.transferSlotId = prev;
+        booking.slotUUID = transferSlotId;
 
-        const latest = transferSlotId;
-        booking.slotUUID = latest;
-
-        // Decrease from previous slot
         const prevSlot = await Slot.findOne({ slotUUID: prev });
-        
         if (prevSlot && booking.bookingStatus === "confirmed") {
           if (booking.isOnline) {
-            prevSlot.totalOnlineBookings =
-              prevSlot.totalOnlineBookings - totalGuests;
+            prevSlot.totalOnlineBookings -= totalGuests;
           } else {
-            prevSlot.totalOfflineBookings =
-              prevSlot.totalOfflineBookings - totalGuests;
+            prevSlot.totalOfflineBookings -= totalGuests;
           }
           await prevSlot.save();
         }
 
-        // Increase in slot
-
         if (slot) {
           if (booking.isOnline && availableOnline >= totalGuests) {
-            slot.totalOnlineBookings = slot.totalOnlineBookings + totalGuests;
+            slot.totalOnlineBookings += totalGuests;
           }
           if (!booking.isOnline && availableOffline >= totalGuests) {
-            slot.totalOfflineBookings = slot.totalOfflineBookings + totalGuests;
+            slot.totalOfflineBookings += totalGuests;
           }
         }
       } else {
         if (slot) {
           if (booking.isOnline && availableOnline >= totalGuests) {
-            slot.totalOnlineBookings = slot.totalOnlineBookings + totalGuests;
+            slot.totalOnlineBookings += totalGuests;
           }
           if (!booking.isOnline && availableOffline >= totalGuests) {
-            slot.totalOfflineBookings = slot.totalOfflineBookings + totalGuests;
+            slot.totalOfflineBookings += totalGuests;
           }
         }
       }
@@ -625,27 +601,21 @@ export const bookingConfirmation = async (req, res) => {
     await booking.save();
     await slot.save();
 
-    const paymentHistories = await PaymentHistory.find({
-      bookingId: booking.id,
-    });
+    const paymentHistories = await PaymentHistory.find({ bookingId: booking.id });
 
     const bookingWithPayment = {
       ...booking.toObject(),
       paymentHistories,
-    }; 
+    };
 
-    //Bhanwi SMS and Mail starts
-
-    // Get branch details for notifications
+    // Bhanwi SMS and Mail starts
     const branch = await Branch.findOne({ branchUUID: booking.branchUUID });
     if (!branch) {
       throw new Error("Branch not found");
     }
 
-    // Convert time to 12-hour format
     const formattedTimeSlot = convertTimeRangeTo12Hour(booking.timeSlot);
 
-    // Send SMS notification
     try {
       const smsMessage = smsTemplates.bookingConfirmation(
         branch.name,
@@ -664,7 +634,6 @@ export const bookingConfirmation = async (req, res) => {
       console.error(`Error in SMS sending process for booking ${booking.id}:`, smsError.message);
     }
 
-    // Send email if user has email
     if (booking.email) {
       try {
         const emailContent = emailTemplates.bookingConfirmation(
@@ -684,13 +653,11 @@ export const bookingConfirmation = async (req, res) => {
         console.log(`Email sent successfully to ${booking.email}`);
       } catch (emailError) {
         console.error(`Failed to send email to ${booking.email}:`, emailError.message);
-        // Don't throw error, continue with the rest of the process
       }
     }
 
-    //Bhanwi SMS and Mail ends
+    // Bhanwi SMS and Mail ends
 
-    // Prepare notification message
     const notification = {
       message: `Booking ${booking.id} has been updated.`,
       data: booking,
@@ -704,10 +671,10 @@ export const bookingConfirmation = async (req, res) => {
     notifyUserSockets(booking.userId, "bookingUpdated", notification);
 
     if (bookingStatus === "transfer requested") {
-      notifyBranchSockets(booking.branchUUID,  "transferRequest",  notification);;
-    } else  {
-      notifyBranchSockets(booking.branchUUID,  "removeBooking",  removeBookingID);;
-      notifyAllAdmins("removeNotificationAdmin",  removeBookingID);;
+      notifyBranchSockets(booking.branchUUID, "transferRequest", notification);
+    } else {
+      notifyBranchSockets(booking.branchUUID, "removeBooking", removeBookingID);
+      notifyAllAdmins("removeNotificationAdmin", removeBookingID);
     }
 
     res.status(200).json({
@@ -732,6 +699,7 @@ export const bookingConfirmation = async (req, res) => {
       .json({ message: "Booking Confirmation Failed", error: error.message });
   }
 };
+
 
 // Payments
 export const createPayment = async (req, res) => {

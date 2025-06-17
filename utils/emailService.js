@@ -32,17 +32,19 @@ transporter.verify((err, success) => {
  */
 export async function sendMail(to, subject, text, html, shouldLog = false) {
   const mailOptions = {
-    from: process.env.EMAIL_USER,
-    to,
-    subject,
-    text: text || html.replace(/<[^>]*>/g, ""), // strip HTML tags if text is not provided,
-    html,
-  };
+  from: `"Shantilal's Buffet" <${process.env.EMAIL_USER}>`,
+  to,
+  subject,
+  text: text || html.replace(/<[^>]*>/g, ""),
+  html,
+};
+
 
   let emailLog = null;
 
   try {
-    await transporter.sendMail(mailOptions);
+    const result = await transporter.sendMail(mailOptions);
+    console.log("Email send result:", result);
 
     // Only log if shouldLog is true
     if (shouldLog) {
