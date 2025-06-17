@@ -268,7 +268,102 @@ export const dashboard = async (req, res) => {
     });
   }
 };
+export const topBranches = async (req, res) => {
+  try {
+    const { startDate, endDate } = req.query;
 
+    const filter = {};
+
+    if (startDate && endDate) {
+      const start = new Date(`${startDate} 00:00:00`);
+      const end = new Date(`${endDate} 23:59:59`);
+      filter.bookDate = { $gte: start, $lte: end };
+    }
+
+    const topBranchName = await Booking.aggregate([
+      { $match: filter },
+      {
+        $group: {
+          _id: "$branchUUID",
+          total_bookings: { $sum: 1 },
+        },
+      },
+      {
+        $sort: { total_bookings: -1 },
+      },
+      {
+        $lookup: {
+          from: "branches",
+          localField: "_id",
+          foreignField: "branchUUID",
+          as: "branchDetails",
+        },
+      },
+      {
+        $unwind: "$branchDetails",
+      },
+      {
+        $project: {
+          _id: 0,
+          branch_name: "$branchDetails.name",
+          total_bookings: 1,
+        },
+      },
+    ]);
+
+    res.status(200).json({
+      data: topBranchName,
+    });
+  } catch (err) {
+    res.status(500).json({ error: "MongoDB aggregation error", err });
+  }
+};
+
+export const topSlots = async (req, res) => {
+  try {
+    const { startDate, endDate, branchUUID } = req.query;
+    const user = req.user;
+
+    const filter = { isInfoCompleted: true };
+    if (user.role === "branch") {
+      filter.branchUUID = user.id;
+    } else {
+      if (branchUUID) {
+        filter.branchUUID = branchUUID;
+      }
+    }
+
+    if (startDate && endDate) {
+      const start = new Date(`${startDate} 00:00:00`);
+      const end = new Date(`${endDate} 23:59:59`);
+      filter.bookDate = { $gte: start, $lte: end };
+    }
+
+    const topTimeSlots = await Booking.aggregate([
+      { $match: filter },
+      { $group: { _id: "$timeSlot", count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: 5 },
+      {
+        $project: {
+          _id: 0,
+          timeSlot: "$_id",
+          totalBookings: "$count",
+        },
+      },
+    ]);
+
+    res.status(200).json({
+      success: true,
+      topSlots: topTimeSlots,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "Failed to fetch top time slots",
+      error: error.message,
+    });
+  }
+};
 
 //Bhanwi
 //URL: GET /api/dashboard/branch-revenue
@@ -471,122 +566,23 @@ export const getDailyRevenue = async (req, res) => {
   res.json(result.map((r) => ({ day: r._id, revenue: r.total })));
 };
 
-export const topBranches = async (req, res) => {
-  try {
-    const { startDate, endDate } = req.query;
-
-    const filter = {};
-
-    if (startDate && endDate) {
-      const start = new Date(`${startDate} 00:00:00`);
-      const end = new Date(`${endDate} 23:59:59`);
-      filter.bookDate = { $gte: start, $lte: end };
-    }
-
-    const topBranchName = await Booking.aggregate([
-      { $match: filter },
-      {
-        $group: {
-          _id: "$branchUUID",
-          total_bookings: { $sum: 1 },
-        },
-      },
-      {
-        $sort: { total_bookings: -1 },
-      },
-      {
-        $lookup: {
-          from: "branches",
-          localField: "_id",
-          foreignField: "branchUUID",
-          as: "branchDetails",
-        },
-      },
-      {
-        $unwind: "$branchDetails",
-      },
-      {
-        $project: {
-          _id: 0,
-          branch_name: "$branchDetails.name",
-          total_bookings: 1,
-        },
-      },
-    ]);
-
-    res.status(200).json({
-      data: topBranchName,
-    });
-  } catch (err) {
-    res.status(500).json({ error: "MongoDB aggregation error", err });
-  }
-};
-
-export const topSlots = async (req, res) => {
-  try {
-    const { startDate, endDate, branchUUID } = req.query;
-    const user = req.user;
-
-    const filter = { isInfoCompleted: true };
-    if (user.role === "branch") {
-      filter.branchUUID = user.id;
-    } else {
-      if (branchUUID) {
-        filter.branchUUID = branchUUID;
-      }
-    }
-
-    if (startDate && endDate) {
-      const start = new Date(`${startDate} 00:00:00`);
-      const end = new Date(`${endDate} 23:59:59`);
-      filter.bookDate = { $gte: start, $lte: end };
-    }
-
-    const topTimeSlots = await Booking.aggregate([
-      { $match: filter },
-      { $group: { _id: "$timeSlot", count: { $sum: 1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 5 },
-      {
-        $project: {
-          _id: 0,
-          timeSlot: "$_id",
-          totalBookings: "$count",
-        },
-      },
-    ]);
-
-    res.status(200).json({
-      success: true,
-      topSlots: topTimeSlots,
-    });
-  } catch (error) {
-    res.status(500).json({
-      message: "Failed to fetch top time slots",
-      error: error.message,
-    });
-  }
-};
-
 export const getMonthlyBookings = async (req, res) => {
   try {
     const { branchUUID, year } = req.query;
     const role = req.user.role;
 
-      // Allow only admin and branch roles
+    // Validate role
     if (role !== "admin" && role !== "branch") {
       return res.status(403).json({ message: "Access denied" });
     }
-      // Use current year if not provided
+
+    // Use current year if not provided
     const selectedYear = parseInt(year) || new Date().getFullYear();
 
-    // Base match condition
     let matchStage = {
       bookingDate: { $ne: null },
-      bookingStatus: "confirmed",
     };
 
-    // Restrict to branch if branch role
     if (role === "branch") {
       if (!branchUUID) {
         return res
@@ -596,7 +592,6 @@ export const getMonthlyBookings = async (req, res) => {
       matchStage.branchUUID = branchUUID;
     }
 
-    // Admin with specific branch
     if (role === "admin" && branchUUID) {
       matchStage.branchUUID = branchUUID;
     }
@@ -616,20 +611,93 @@ export const getMonthlyBookings = async (req, res) => {
       },
       {
         $group: {
-          _id: "$bookingMonth",
-          bookings: { $sum: 1 },
+          _id: {
+            month: "$bookingMonth",
+            status: "$bookingStatus",
+          },
+          count: { $sum: 1 },
         },
       },
-      { $sort: { _id: 1 } },
+      {
+        $group: {
+          _id: "$_id.month",
+          statuses: {
+            $push: {
+              status: "$_id.status",
+              count: "$count",
+            },
+          },
+        },
+      },
+      {
+        $project: {
+          month: "$_id",
+          confirmed: {
+            $sum: {
+              $map: {
+                input: {
+                  $filter: {
+                    input: "$statuses",
+                    as: "item",
+                    cond: { $eq: ["$$item.status", "confirmed"] },
+                  },
+                },
+                as: "s",
+                in: "$$s.count",
+              },
+            },
+          },
+          pending: {
+            $sum: {
+              $map: {
+                input: {
+                  $filter: {
+                    input: "$statuses",
+                    as: "item",
+                    cond: { $eq: ["$$item.status", "pending"] },
+                  },
+                },
+                as: "s",
+                in: "$$s.count",
+              },
+            },
+          },
+          rejected: {
+            $sum: {
+              $map: {
+                input: {
+                  $filter: {
+                    input: "$statuses",
+                    as: "item",
+                    cond: { $eq: ["$$item.status", "rejected"] },
+                  },
+                },
+                as: "s",
+                in: "$$s.count",
+              },
+            },
+          },
+          "transfer requested": {
+            $sum: {
+              $map: {
+                input: {
+                  $filter: {
+                    input: "$statuses",
+                    as: "item",
+                    cond: { $eq: ["$$item.status", "transfer requested"] },
+                  },
+                },
+                as: "s",
+                in: "$$s.count",
+              },
+            },
+          },
+        },
+      },
+      { $sort: { month: 1 } },
     ]);
 
-    // Format: month as number (1-12), no year
-    const formatted = bookings.map((item) => ({
-      month: item._id, // month number (1-12)
-      bookings: item.bookings,
-    }));
-
-    res.status(200).json({ data: formatted });
+    res.status(200).json({ data: bookings });
   } catch (err) {
     console.error("Error fetching monthly bookings:", err);
     res.status(500).json({ message: "Server error" });
@@ -638,8 +706,7 @@ export const getMonthlyBookings = async (req, res) => {
 
 export const getMonthlyRevenue = async (req, res) => {
   try {
-    const { branchUUID, year } = req.query;
-    const role = req.user.role;
+    const { role, branchUUID, year } = req.query;
 
     // Allow only admin and branch roles
     if (role !== "admin" && role !== "branch") {

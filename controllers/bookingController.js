@@ -1,16 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
-import fs from "fs";
-import path from "path";
-import PDFDocument from "pdfkit";
-import {
-  notifyAllAdmins,
-  notifyBranchSockets,
-  notifyUserSockets,
-} from "../middleware/sockets.js";
-import {
-  default as PaymentHistory,
-  default as paymentHistory,
-} from "../models/paymentHistory.js";
+
+import PaymentHistory from "../models/paymentHistory.js";
 import Booking from "../models/userBooking.js";
 import User from "../models/userRegister.js";
 import {
@@ -24,7 +14,7 @@ import Branch from "../models/Branch.js";
 import { convertTimeRangeTo12Hour } from "../utils/convertTimeto12HrFormat.js";
 import emailTemplates from "../utils/emailTemplates.js";
 import Slot from "../models/Slot.js";
-import generateReceiptHandler from "../services/receipt.js";
+
 
 // partial booking
 export const partialBooking = async (req, res) => {
@@ -938,11 +928,5 @@ export const addDuePaymentByBookingId = async (req, res) => {
 };
 
 
-export const generateReceipt = async (req, res) => {
-  const { bookingId } = req.params;
 
-  const result = await generateReceiptHandler({ bookingId });
-
-  res.status(result.status).json(result);
-};
 

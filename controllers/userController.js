@@ -5,7 +5,7 @@ import Branch from "../models/Branch.js";
 import User from "../models/userRegister.js";
 import {
   sendResetPasswordCode,
-  verifyResetCodeAndSetPassword
+  verifyResetCodeAndSetPassword,
 } from "../services/verficationService.js";
 
 const setCookies = (res, token) => {
@@ -13,12 +13,11 @@ const setCookies = (res, token) => {
 
   res.cookie("reqToken", token, {
     httpOnly: false,
-    secure: isProduction, 
-    sameSite: isProduction ? "None" : "Lax", 
-    maxAge: 2 *60*24* 60 * 1000,
+    secure: isProduction,
+    sameSite: isProduction ? "None" : "Lax",
+    maxAge: 2 * 60 * 24 * 60 * 1000,
   });
 };
-
 
 export const registerUser = async (req, res) => {
   try {
@@ -59,6 +58,31 @@ export const registerUser = async (req, res) => {
 };
 
 
+
+export const getLoginData = async (phone) => {
+  const user = await User.findOne({ phone });
+  if (user) {
+    return {
+      id: user.id,
+      name: user.name,
+      phone: user.phone,
+      role: user.role || "user",
+    };
+  }
+
+  const branch = await Branch.findOne({ contact: phone });
+  if (branch) {
+    return {
+      id: branch.branchUUID,
+      name: branch.name,
+      phone: branch.contact,
+      role: branch.role || "branch",
+    };
+  }
+
+  return null;
+};
+
 export const loginUser = async (req, res) => {
   const { phone, password } = req.body;
 
@@ -66,7 +90,6 @@ export const loginUser = async (req, res) => {
     let user = await User.findOne({ phone });
 
     if (user) {
-
       const isMatch = await bcrypt.compare(password, user.password);
       if (isMatch) {
         const payload = {
@@ -100,7 +123,7 @@ export const loginUser = async (req, res) => {
         const payload = {
           id: branch.branchUUID,
           role: branch.role || "branch",
-          isActive: branch.isActive
+          isActive: branch.isActive,
         };
         const token = jwt.sign(payload, process.env.SECRET_KEY, {
           expiresIn: "2d",
@@ -128,7 +151,6 @@ export const loginUser = async (req, res) => {
       .json({ message: "Server error", error: error.message });
   }
 };
-
 
 export const getprofile = async (req, res) => {
   const { id } = req.params;
@@ -186,7 +208,6 @@ export const getprofile = async (req, res) => {
   }
 };
 
-
 export const forgotPassword = async (req, res) => {
   const { phone, step, code, newPassword } = req.body;
 
@@ -207,7 +228,6 @@ export const forgotPassword = async (req, res) => {
   }
 };
 
-
 export const updateUser = async (req, res) => {
   try {
     const { id } = req.params;
@@ -226,9 +246,8 @@ export const updateUser = async (req, res) => {
     res.json({ message: "User updated", user: updatedUser });
   } catch (error) {
     res.status(500).json({ message: "Updation Failed", error: error.message });
-  } 
+  }
 };
-
 
 export const deleteUser = async (req, res) => {
   const { id } = req.params;
@@ -244,7 +263,6 @@ export const deleteUser = async (req, res) => {
       .json({ message: "Unable to delete User", error: error.message });
   }
 };
-
 
 export const getAllUser = async (req, res) => {
   const {
@@ -265,7 +283,6 @@ export const getAllUser = async (req, res) => {
 
   let isFilterApplied = false;
 
- 
   if (search) {
     filter.$or = [
       { name: { $regex: search, $options: "i" } },
@@ -273,7 +290,7 @@ export const getAllUser = async (req, res) => {
     ];
     isFilterApplied = true;
   }
- 
+
   if (year) {
     const yearStart = new Date(`${year}-01-01 00:00:00`);
     const yearEnd = new Date(`${year}-12-31 23:59:59`);
@@ -345,46 +362,42 @@ export const getAllUserById = async (req, res) => {
       .status(200)
       .json({ message: "User Fetched Successfully By ID", data: allUser });
   } catch (error) {
-    res
-      .status(500)
-      .json({ message: "Unable to Fetch User By userID", error: error.message });
+    res.status(500).json({
+      message: "Unable to Fetch User By userID",
+      error: error.message,
+    });
   }
 };
 
 export const getUserByBranchId = async (req, res) => {
- try {
-   const {branchUUID, startDate, endDate} = req.query;
-  
-  const user = req.user;
-  const filter = {isInfoCompleted: true, bookingStatus: "confirmed",};
+  try {
+    const { branchUUID, startDate, endDate } = req.query;
 
-  if (user.role === "branch")
-  {
-    filter.branchUUID = user.id;
-  }
-  else 
-  {
-    if(branchUUID)
-    {
-      filter.branchUUID = branchUUID;
+    const user = req.user;
+    const filter = { isInfoCompleted: true, bookingStatus: "confirmed" };
+
+    if (user.role === "branch") {
+      filter.branchUUID = user.id;
+    } else {
+      if (branchUUID) {
+        filter.branchUUID = branchUUID;
+      }
     }
-  }
     if (startDate && endDate) {
       const start = new Date(`${startDate} 00:00:00`);
       const end = new Date(`${endDate} 23:59:59`);
       filter.bookDate = { $gte: start, $lte: end };
-}
+    }
 
-
-const bookings = await Booking.find(filter); 
+    const bookings = await Booking.find(filter);
 
     res.status(200).json({
       message: "Confirmed bookings fetched successfully",
       bookings,
     });
-}
- catch (error) {
-  res.status(500).json({message: "booking unable to fetched", error: error.message});
-  
- }
-}
+  } catch (error) {
+    res
+      .status(500)
+      .json({ message: "booking unable to fetched", error: error.message });
+  }
+};
