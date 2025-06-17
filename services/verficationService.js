@@ -31,15 +31,14 @@ export const sendVerificationCode = async (req, res) => {
         message: "User or Branch not found",
       });
     }
-    // const code = generateOtp();
-    const code = 1234;
+    const code = generateOtp();
     const expireDate = new Date(Date.now() + 10 * 60 * 1000);
 
-    // try {
-    //   await sendSMS(phone, smsTemplates.otpVerification(code));
-    // } catch (error) {
-    //   throw new Error("Failed to send SMS: " + error.message);
-    // }
+    try {
+      await sendSMS(phone, smsTemplates.otpVerification(code));
+    } catch (error) {
+      throw new Error("Failed to send SMS: " + error.message);
+    }
 
     if (user) {
       user.verificationCode = code;
