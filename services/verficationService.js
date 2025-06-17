@@ -193,38 +193,42 @@ export const sendResetPasswordCode = async (phone) => {
   if (!user && !branch) throw new Error("User or Branch not found");
 
   const code = generateOtp();
+try {
+  // 1. Send SMS
+  await sendSMS(phone, smsTemplates.otpVerification(code));
+} catch (err) {
+  console.error("SMS sending failed:", err);
+  throw new Error("Failed to send SMS: " + err.message);
+}
 
+// 2. Try email (optional)
+let emailSent = false;
+const email = user?.email || branch?.email;
+if (email) {
   try {
-    // Send SMS
-    await sendSMS(phone, smsTemplates.otpVerification(code));
-
-    // Send email if available
-    const email = user?.email || branch?.email;
-    if (email) {
-      const emailContent = emailTemplates.otp(user?.name || branch?.name, code);
-      await sendMail(
-        email,
-        emailContent.subject,
-        emailContent.text,
-        emailContent.html
-      );
-    }
-  } catch (error) {
-    throw new Error("Failed to send verification code: " + error.message);
+    const emailContent = emailTemplates.otp(user?.name || branch?.name, code);
+    await sendMail(email, emailContent.subject, emailContent.text, emailContent.html);
+    emailSent = true;
+  } catch (err) {
+    console.error("Email sending failed:", err);
   }
+}
 
-  if (user) {
-    user.verificationCode = code;
-    user.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
-    await user.save();
-  } else if (branch) {
-    branch.verificationCode = code;
-    branch.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
-    await branch.save();
-  }
+// 3. Save verification code to user or branch
+if (user) {
+  user.verificationCode = code;
+  user.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
+  await user.save();
+} else if (branch) {
+  branch.verificationCode = code;
+  branch.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
+  await branch.save();
+}
 
-  return code;
+// 4. Now return the response
+return code;
 };
+
 
 export const verifyResetCodeAndSetPassword = async ({
   phone,

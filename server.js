@@ -19,6 +19,7 @@ import { initSocket } from "./middleware/sockets.js";
 import otpRoutes from "./routes/otpVerificationRoutes.js";
 import "./scheduler/retryScheduler.js";
 import priceRoutes from "./routes/priceRoute.js";
+import testRoute from "./routes/testRoute.js"; 
 
 
 
@@ -64,6 +65,7 @@ app.use("/api/slots", slotRoutes);
 app.use("/api", dashboardRoute);
 app.use("/api/otp", otpRoutes);
 app.use("/api", priceRoutes);
+app.use("/api/test", testRoute )
 
 // Initialize Socket.IO
 initSocket(server);
