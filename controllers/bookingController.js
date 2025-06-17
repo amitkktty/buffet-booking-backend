@@ -24,6 +24,11 @@ export const partialBooking = async (req, res) => {
 
   try {
     let user = await User.findOne({ phone });
+    let branch = !user? await Branch.findOne({ phone }) : null;
+    if (branch) {
+    return res.status(400).json({
+      message: "This phone number is already registered with a branch. User cannot use the same number."});
+  }
 
     if (user) {
       // Already registered — skip OTP
@@ -119,8 +124,12 @@ export const createBooking = async (req, res) => {
   } = req.body;
 
   try {
+    let branch = await Branch.findOne({ phone });
+    if (branch) {
+    return res.status(400).json({
+      message: "This phone number is already registered with a branch. User cannot use the same number."});
+  }
     const booking = new Booking({
-      id: `SB-${uuidv4()}`,
       name,
       phone,
       email,
