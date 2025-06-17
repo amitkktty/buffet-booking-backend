@@ -9,7 +9,7 @@ import {
     getAllUser, 
     getAllUserById,
     getprofile,
-    loginWithOtp,
+  
     
 } from "../controllers/userController.js";
 
@@ -23,7 +23,7 @@ const userProfilePhoto = upload('user');
 
 router.post("/register", authenticate, registerUser);
 router.post("/login", authenticate, loginUser);
-router.post("/login-user",authenticate, loginWithOtp );
+
 router.post("/forgot-password", authenticate, forgotPassword);
 router.get("/get-user", authenticate, authorize(["admin", "branch"]), getUserByBranchId);
 router.put("/update/:id", authenticate, userProfilePhoto.single('profilePhoto'), updateUser);

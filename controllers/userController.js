@@ -57,53 +57,30 @@ export const registerUser = async (req, res) => {
   }
 };
 
-export const loginWithOtp = async (req, res) => {
-  const { phone } = req.body;
-  try {
-    let user = await User.findOne({ phone });
-    if (user) {
-      const payload = {
-        id: user.id,
-        role: user.role || "user",
-      };
-      const token = jwt.sign(payload, process.env.SECRET_KEY, {
-        expiresIn: "2d",
-      });
-      setCookies(res, token);
-      return res.status(200).json({
-        message: "Login successful",
 
-        data: {
-          id: user.id,
-          name: user.name,
-          phone: user.phone,
-          role: user.role,
-        },
-      });
-    }
-    let branch = await Branch.findOne({ contact: phone });
-    if (branch) {
-      const payload = {
-        id: user.id,
-        role: user.role || "branch",
-      };
-      const token = jwt.sign(payload, process.env.SECRET_KEY, {
-        expiresIn: "2d",
-      });
-    }
-    setCookies(res, token);
-    return res.status(200).json({
-      message: "Login successful",
-      data: {
-        id: branch.branchUUID,
-        name: branch.name,
-        phone: branch.contact,
-        role: branch.role,
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ message: "invalid data", error: error.message });
+
+export const getLoginData = async (phone) => {
+  const user = await User.findOne({ phone });
+  if (user) {
+    return {
+      id: user.id,
+      name: user.name,
+      phone: user.phone,
+      role: user.role || "user",
+    };
   }
+
+  const branch = await Branch.findOne({ contact: phone });
+  if (branch) {
+    return {
+      id: branch.branchUUID,
+      name: branch.name,
+      phone: branch.contact,
+      role: branch.role || "branch",
+    };
+  }
+
+  return null;
 };
 
 export const loginUser = async (req, res) => {

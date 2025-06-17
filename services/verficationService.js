@@ -6,12 +6,23 @@ import emailTemplates from "../utils/emailTemplates.js";
 import { generateOtp } from "../utils/otpGenerator.js";
 import { sendSMS } from "../utils/smsService.js";
 import { smsTemplates } from "../utils/smsTemplates.js";
+import jwt from "jsonwebtoken";
+
+const setCookies = (res, token) => {
+  const isProduction = process.env.NODE_ENV === "production";
+
+  res.cookie("reqToken", token, {
+    httpOnly: false,
+    secure: isProduction,
+    sameSite: isProduction ? "None" : "Lax",
+    maxAge: 2 * 60 * 24 * 60 * 1000,
+  });
+};
 
 export const sendVerificationCode = async (req, res) => {
   const { phone } = req.body;
 
   try {
-    
     const user = await User.findOne({ phone });
     const branch = !user ? await Branch.findOne({ contact: phone }) : null;
     if (!user && !branch) {
@@ -20,14 +31,15 @@ export const sendVerificationCode = async (req, res) => {
         message: "User or Branch not found",
       });
     }
-    const code = generateOtp();
+    // const code = generateOtp();
+    const code = 1234;
     const expireDate = new Date(Date.now() + 10 * 60 * 1000);
 
-    try {
-      await sendSMS(phone, smsTemplates.otpVerification(code));
-    } catch (error) {
-      throw new Error("Failed to send SMS: " + error.message);
-    }
+    // try {
+    //   await sendSMS(phone, smsTemplates.otpVerification(code));
+    // } catch (error) {
+    //   throw new Error("Failed to send SMS: " + error.message);
+    // }
 
     if (user) {
       user.verificationCode = code;
@@ -37,6 +49,7 @@ export const sendVerificationCode = async (req, res) => {
       return res.status(200).json({
         success: true,
         message: "Verification code sent to user",
+        code,
         expiredTime: expireDate.toISOString(),
       });
     }
@@ -62,39 +75,109 @@ export const sendVerificationCode = async (req, res) => {
 };
 
 export const verifyCode = async (req, res) => {
-  const { phone, code } = req.body;
+  const { phone, code, data = false } = req.body;
 
   try {
     const user = await User.findOne({ phone });
 
-    if (!user) {
+    // Check both user and branch
+    const branch = !user ? await Branch.findOne({ contact: phone }) : null;
+
+    if (!user && !branch) {
       return res.status(404).json({
         success: false,
-        message: "User not found",
+        message: "User and Branch not found",
       });
     }
 
-    if (
-      user.verificationCode !== code ||
-      !user.verificationCodeExpire ||
-      new Date() > new Date(user.verificationCodeExpire)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid or expired verification code",
-      });
+    // Verification logic for User
+    if (user) {
+      const isCodeInvalid =
+        user.verificationCode !== code ||
+        !user.verificationCodeExpire ||
+        new Date() > new Date(user.verificationCodeExpire);
+
+      if (isCodeInvalid) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid or expired verification code",
+        });
+      }
+
+      // Update user as verified
+      user.verificationCode = null;
+      user.verificationCodeExpire = null;
+      user.isVerified = true;
+      await user.save();
+
+      const response = {
+        success: true,
+        message: "User Verified Successfully",
+      };
+
+      if (data) {
+        response.data = {
+          id: user.id,
+          name: user.name,
+          phone: user.phone,
+          role: user.role,
+        };
+        const payload = {
+          id: user.id,
+          role: user.role || "user",
+        };
+        const token = jwt.sign(payload, process.env.SECRET_KEY, {
+          expiresIn: "2d",
+        });
+        setCookies(res, token);
+      }
+
+      return res.status(200).json(response);
     }
 
-    // Optionally reset the verification code after successful verification
-    user.verificationCode = null;
-    user.verificationCodeExpire = null;
-    user.isVerified = true;
-    await user.save();
+    // Verification logic for Branch
+    if (branch) {
+      const isCodeInvalid =
+        branch.verificationCode !== code ||
+        !branch.verificationCodeExpire ||
+        new Date() > new Date(branch.verificationCodeExpire);
 
-    return res.status(200).json({
-      success: true,
-      message: "User Verified Successful",
-    });
+      if (isCodeInvalid) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid or expired verification code",
+        });
+      }
+
+      // Update branch as verified
+      branch.verificationCode = null;
+      branch.verificationCodeExpire = null;
+      await branch.save();
+
+      const response = {
+        success: true,
+        message: "Branch Verified Successfully",
+      };
+
+      if (data) {
+        response.data = {
+          id: branch.branchUUID,
+          name: branch.name,
+          phone: branch.contact,
+          role: branch.role,
+        };
+        const payload = {
+          id: branch.branchUUID,
+          role: branch.role,
+        };
+        const token = jwt.sign(payload, process.env.SECRET_KEY, {
+          expiresIn: "2d",
+        });
+        setCookies(res, token);
+      }
+
+      return res.status(200).json(response);
+    }
   } catch (error) {
     console.error("Error verifying code:", error.message);
     return res.status(500).json({
