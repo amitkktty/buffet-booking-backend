@@ -65,7 +65,7 @@ app.use("/api/slots", slotRoutes);
 app.use("/api", dashboardRoute);
 app.use("/api/otp", otpRoutes);
 app.use("/api", priceRoutes);
-app.use("/api/test", testRoute )
+app.use("/api/test", testRoute );
 
 // Initialize Socket.IO
 initSocket(server);
