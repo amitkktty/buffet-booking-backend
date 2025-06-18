@@ -339,19 +339,26 @@ export const topSlots = async (req, res) => {
       filter.bookDate = { $gte: start, $lte: end };
     }
 
-    const topTimeSlots = await Booking.aggregate([
-      { $match: filter },
-      { $group: { _id: "$timeSlot", count: { $sum: 1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 5 },
-      {
-        $project: {
-          _id: 0,
-          timeSlot: "$_id",
-          totalBookings: "$count",
-        },
-      },
-    ]);
+   const topTimeSlots = await Booking.aggregate([
+  { $match: filter },
+  {
+    $group: {
+      _id: { timeSlot: "$timeSlot", branchUUID: "$branchUUID" },
+      count: { $sum: 1 },
+    },
+  },
+  { $sort: { count: -1 } },
+  { $limit: 5 },
+  {
+    $project: {
+      _id: 0,
+      timeSlot: "$_id.timeSlot",
+      branchId: "$_id.branchUUID",
+      totalBookings: "$count",
+    },
+  },
+]);
+
 
     res.status(200).json({
       success: true,
