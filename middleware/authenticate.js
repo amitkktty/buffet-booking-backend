@@ -7,11 +7,12 @@ export const authenticate = (req, res, next) => {
     return res.status(401).json({ error: "No token provided" });
   }
 
-  if (token !== process.env.BEARER_TOKEN) {
+  if (token !== process.env.BEARER_TOKEN) { 
     return res.status(401).json({ error: "Invalid token" });
   }
   next(); 
 };
+
 
 
 

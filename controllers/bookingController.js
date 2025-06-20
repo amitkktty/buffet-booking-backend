@@ -925,7 +925,6 @@ export const addDuePaymentByBookingId = async (req, res) => {
 };
 
 export const getBookingswithDueAmounts = async (req, res) => {
-  console.log(" getDueBookings endpoint hit");
   try {
     const { phone, userId, branchUUID } = req.query;
     const { role, id: requesterId } = req.user;
