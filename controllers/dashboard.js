@@ -638,6 +638,7 @@ export const getMonthlyBookings = async (req, res) => {
       },
       {
         $project: {
+          _id: 0, 
           month: "$_id",
           data:{
           confirmed: {
