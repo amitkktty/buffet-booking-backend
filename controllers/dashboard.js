@@ -639,6 +639,7 @@ export const getMonthlyBookings = async (req, res) => {
       {
         $project: {
           month: "$_id",
+          data:{
           confirmed: {
             $sum: {
               $map: {
@@ -699,6 +700,7 @@ export const getMonthlyBookings = async (req, res) => {
               },
             },
           },
+        },
         },
       },
       { $sort: { month: 1 } },
