@@ -15,10 +15,6 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
-    slotUUID: {
-      type: String,
-      default: "",
-    },
     transferBranchId: {
       type: String,
       default: "",

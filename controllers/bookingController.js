@@ -14,9 +14,11 @@ import Branch from "../models/Branch.js";
 import { convertTimeRangeTo12Hour } from "../utils/convertTimeto12HrFormat.js";
 import emailTemplates from "../utils/emailTemplates.js";
 import Slot from "../models/Slot.js";
-import { notifyAllAdmins, notifyBranchSockets, notifyUserSockets } from "../middleware/sockets.js";
-
-
+import {
+  notifyAllAdmins,
+  notifyBranchSockets,
+  notifyUserSockets,
+} from "../middleware/sockets.js";
 
 // partial booking
 export const partialBooking = async (req, res) => {
@@ -24,11 +26,13 @@ export const partialBooking = async (req, res) => {
 
   try {
     let user = await User.findOne({ phone });
-    let branch = !user? await Branch.findOne({ phone }) : null;
+    let branch = !user ? await Branch.findOne({ phone }) : null;
     if (branch) {
-    return res.status(400).json({
-      message: "This phone number is already registered with a branch. User cannot use the same number."});
-  }
+      return res.status(400).json({
+        message:
+          "This phone number is already registered with a branch. User cannot use the same number.",
+      });
+    }
 
     if (user) {
       // Already registered — skip OTP
@@ -126,9 +130,11 @@ export const createBooking = async (req, res) => {
   try {
     let branch = await Branch.findOne({ phone });
     if (branch) {
-    return res.status(400).json({
-      message: "This phone number is already registered with a branch. User cannot use the same number."});
-  }
+      return res.status(400).json({
+        message:
+          "This phone number is already registered with a branch. User cannot use the same number.",
+      });
+    }
     const booking = new Booking({
       name,
       phone,
@@ -498,7 +504,10 @@ export const bookingConfirmation = async (req, res) => {
     }
 
     const slot = await Slot.findOne({
-      slotUUID: bookingStatus === "transfer requested" ? transferSlotId : booking.slotUUID,
+      slotUUID:
+        bookingStatus === "transfer requested"
+          ? transferSlotId
+          : booking.slotUUID,
     });
 
     if (!slot) {
@@ -508,7 +517,8 @@ export const bookingConfirmation = async (req, res) => {
     const totalGuests = booking.adult + booking.child;
 
     const availableOnline = slot.availableTables - slot.totalOnlineBookings;
-    const availableOffline = slot.totalTables - (slot.totalOnlineBookings + slot.totalOfflineBookings);
+    const availableOffline =
+      slot.totalTables - (slot.totalOnlineBookings + slot.totalOfflineBookings);
 
     if (bookingStatus !== "rejected") {
       if (booking.isOnline) {
@@ -528,7 +538,8 @@ export const bookingConfirmation = async (req, res) => {
 
     // Validate remark for specific actions
     if (
-      (bookingStatus === "transfer requested" || bookingStatus === "rejected") &&
+      (bookingStatus === "transfer requested" ||
+        bookingStatus === "rejected") &&
       !remark.trim()
     ) {
       return res.status(400).json({
@@ -610,7 +621,9 @@ export const bookingConfirmation = async (req, res) => {
     await booking.save();
     await slot.save();
 
-    const paymentHistories = await PaymentHistory.find({ bookingId: booking.id });
+    const paymentHistories = await PaymentHistory.find({
+      bookingId: booking.id,
+    });
 
     const bookingWithPayment = {
       ...booking.toObject(),
@@ -640,7 +653,10 @@ export const bookingConfirmation = async (req, res) => {
         console.log(`SMS sent successfully for booking ${booking.id}`);
       }
     } catch (smsError) {
-      console.error(`Error in SMS sending process for booking ${booking.id}:`, smsError.message);
+      console.error(
+        `Error in SMS sending process for booking ${booking.id}:`,
+        smsError.message
+      );
     }
 
     if (booking.email) {
@@ -661,7 +677,10 @@ export const bookingConfirmation = async (req, res) => {
         );
         console.log(`Email sent successfully to ${booking.email}`);
       } catch (emailError) {
-        console.error(`Failed to send email to ${booking.email}:`, emailError.message);
+        console.error(
+          `Failed to send email to ${booking.email}:`,
+          emailError.message
+        );
       }
     }
 
@@ -708,7 +727,6 @@ export const bookingConfirmation = async (req, res) => {
       .json({ message: "Booking Confirmation Failed", error: error.message });
   }
 };
-
 
 // Payments
 export const createPayment = async (req, res) => {
@@ -906,6 +924,125 @@ export const addDuePaymentByBookingId = async (req, res) => {
   }
 };
 
+export const getBookingswithDueAmounts = async (req, res) => {
+  console.log(" getDueBookings endpoint hit");
+  try {
+    const { phone, userId, branchUUID } = req.query;
+    const { role, id: requesterId } = req.user;
 
+    console.log("🔐 Authenticated Request:");
+    console.log("  → Role:", role);
+    console.log("  → Requester ID:", requesterId);
+    console.log("📥 Query Parameters:", { phone, userId, branchUUID });
 
+    // Match due amounts only
+    const matchStage = { dueAmount: { $gt: 0 } };
 
+    // Booking-based filters
+    const bookingFilters = {};
+
+    // Apply filter conditions
+    if (userId) bookingFilters.userId = userId;
+    if (phone) bookingFilters.phone = phone;
+
+    if (role === "admin") {
+      if (branchUUID) bookingFilters.branchUUID = branchUUID;
+    } else if (role === "branch") {
+      bookingFilters.branchUUID = requesterId;
+    } else if (role === "user") {
+      bookingFilters.userId = requesterId;
+    } else {
+      console.warn(" Unauthorized role attempted access:", role);
+      return res
+        .status(403)
+        .json({ success: false, message: "Unauthorized role" });
+    }
+
+    console.log(" Booking Filters:", bookingFilters);
+
+    const bookingMatchStage = Object.keys(bookingFilters).length
+      ? {
+          $match: Object.fromEntries(
+            Object.entries(bookingFilters).map(([key, value]) => [
+              `booking.${key}`,
+              value,
+            ])
+          ),
+        }
+      : null;
+
+    const pipeline = [
+      { $match: matchStage },
+      {
+        $lookup: {
+          from: "bookings",
+          localField: "bookingId",
+          foreignField: "id", // Use "_id" if joining with Mongo's ObjectId
+          as: "booking",
+        },
+      },
+      { $unwind: "$booking" },
+      // Always exclude rejected bookings
+      {
+        $match: {
+          "booking.bookingStatus": { $ne: "rejected" },
+          ...(bookingMatchStage ? bookingMatchStage.$match : {}),
+        },
+      },
+      {
+        $lookup: {
+          from: "paymenthistories",
+          localField: "bookingId",
+          foreignField: "bookingId",
+          as: "allPayments",
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          bookingId: 1,
+          amount: 1,
+          paidAmount: 1,
+          dueAmount: 1,
+          status: 1,
+          paymentDate: 1,
+          booking: {
+            id: 1,
+            name: 1,
+            phone: 1,
+            userId: 1,
+            branchUUID: 1,
+            bookingDate: 1,
+            bookingStatus: 1,
+            location: 1,
+            bookingPurpose: 1,
+            adult: 1,
+            child: 1,
+            isOnline: 1,
+          },
+          allPayments: 1,
+        },
+      },
+      { $sort: { paymentDate: -1 } },
+    ];
+
+    console.log("🔍 Aggregation Pipeline:", JSON.stringify(pipeline, null, 2));
+
+    const dueBookings = await PaymentHistory.aggregate(pipeline);
+
+    console.log("📊 Aggregation Result Count:", dueBookings.length);
+
+    return res.status(200).json({
+      success: true,
+      count: dueBookings.length,
+      data: dueBookings,
+    });
+  } catch (error) {
+    console.error("❌ Error fetching due bookings:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Server error",
+      error: error.message,
+    });
+  }
+};
