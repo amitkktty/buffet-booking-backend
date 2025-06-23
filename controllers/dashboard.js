@@ -375,7 +375,7 @@ export const topSlots = async (req, res) => {
 //Bhanwi
 //URL: GET /api/dashboard/branch-revenue
 //Query Params: branchUUID, month, year
-
+//This doesnt filter bookingStatus only confired, the other api does
 export const getBranchMonthlyRevenue = async (req, res) => {
   const { branchUUID, month, year } = req.query;
 
@@ -576,7 +576,7 @@ export const getDailyRevenue = async (req, res) => {
 export const getMonthlyBookings = async (req, res) => {
   try {
     const { branchUUID, year } = req.query;
-    const role = req.user.role;
+     const role = req.user.role;
 
     // Validate role
     if (role !== "admin" && role !== "branch") {
@@ -638,6 +638,7 @@ export const getMonthlyBookings = async (req, res) => {
       },
       {
         $project: {
+          _id: 0, 
           month: "$_id",
           data:{
           confirmed: {
@@ -715,7 +716,8 @@ export const getMonthlyBookings = async (req, res) => {
 
 export const getMonthlyRevenue = async (req, res) => {
   try {
-    const { role, branchUUID, year } = req.query;
+   const {  branchUUID, year } = req.query;
+   const role =req.user.role;
 
     // Allow only admin and branch roles
     if (role !== "admin" && role !== "branch") {
@@ -735,7 +737,7 @@ export const getMonthlyRevenue = async (req, res) => {
     // Admin with no branchUUID => matchStage stays empty (all branches)
 
     const revenue = await PaymentHistory.aggregate([
-      { $match: matchStage },
+      { $match: matchStage }, 
 
       // Lookup bookings
       {
