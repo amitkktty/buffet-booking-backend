@@ -736,7 +736,7 @@ export const createPayment = async (req, res) => {
     if (!userId || !branchUUID || !amount || !paidAmount) {
       return res.status(404).json({ message: "All fields are required" });
     }
-    const paymentDetails = new paymentHistory({
+    const paymentDetails = new PaymentHistory({
       userId,
       branchUUID,
       amount,
