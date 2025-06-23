@@ -497,17 +497,23 @@ export const bookingConfirmation = async (req, res) => {
       transferSlotId = "",
       remark = "",
     } = req.body || {};
-
+    let slotTimes = "";
     const booking = await Booking.findOne({ id });
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
+    }
+    if(transferSlotId)
+    {
+      const branchSlot = await Slot.findOne({slotUUID: transferSlotId});
+      slotTimes = branchSlot.slotTime;
+      
     }
 
     const slot = await Slot.findOne({
       slotUUID:
         bookingStatus === "transfer requested"
           ? transferSlotId
-          : booking.slotUUID,
+          : booking.slotUUID, 
     });
 
     if (!slot) {
@@ -516,9 +522,9 @@ export const bookingConfirmation = async (req, res) => {
 
     const totalGuests = booking.adult + booking.child;
 
-    const availableOnline = slot.availableTables - slot.totalOnlineBookings;
+    const availableOnline = Slot.availableTables - Slot.totalOnlineBookings;
     const availableOffline =
-      slot.totalTables - (slot.totalOnlineBookings + slot.totalOfflineBookings);
+      Slot.totalTables - (Slot.totalOnlineBookings + Slot.totalOfflineBookings);
 
     if (bookingStatus !== "rejected") {
       if (booking.isOnline) {
@@ -556,6 +562,7 @@ export const bookingConfirmation = async (req, res) => {
 
         if (transferSlotId) {
           const prev = booking.slotUUID;
+           booking.timeSlot = slotTimes;
           booking.transferSlotId = prev;
           booking.slotUUID = transferSlotId;
 
@@ -585,6 +592,7 @@ export const bookingConfirmation = async (req, res) => {
 
       if (transferSlotId) {
         const prev = booking.slotUUID;
+        booking.timeSlot = slotTimes;
         booking.transferSlotId = prev;
         booking.slotUUID = transferSlotId;
 
