@@ -56,7 +56,7 @@ const bookingSchema = new mongoose.Schema(
     },
     adult: {
       type: Number,
-      default: 0,
+      default: 1,
     },
     child: {
       type: Number,
