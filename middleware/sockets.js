@@ -17,25 +17,22 @@ export function initSocket(server) {
   io.on("connection", (socket) => {
     const joinedRooms = new Set();
 
+    // 🔐 Register socket by role and UUID
     socket.on("register", ({ role, uuid }) => {
-      console.log("socketregister", { role, uuid });
+      console.log("socket register", { role, uuid });
 
       if (role === "user") {
-        if (!userSockets.has(uuid)) {
-          userSockets.set(uuid, new Set());
-        }
+        if (!userSockets.has(uuid)) userSockets.set(uuid, new Set());
         userSockets.get(uuid).add(socket.id);
       } else if (role === "branch") {
-        if (!branchSockets.has(uuid)) {
-          branchSockets.set(uuid, new Set());
-        }
+        if (!branchSockets.has(uuid)) branchSockets.set(uuid, new Set());
         branchSockets.get(uuid).add(socket.id);
       } else if (role === "admin") {
-        adminSockets.add(socket.id); // No need to map by uuid
+        adminSockets.add(socket.id);
       }
     });
 
-    // ✅ Subscribe to a branch room only once
+    // 🔁 Join branch room (simple)
     socket.on("subscribe-branch", (branchUUID) => {
       const room = `branch-${branchUUID}`;
       if (!joinedRooms.has(room)) {
@@ -45,9 +42,19 @@ export function initSocket(server) {
       }
     });
 
-    // ✅ Unsubscribe from branch
-    socket.on("unsubscribe-branch", (branchUUID) => {
-      const room = `branch-${branchUUID}`;
+    // 🔁 Join branch+date room
+    socket.on("subscribe-branch-date", ({ branchUUID, date }) => {
+      const room = `branch-${branchUUID}-${date}`;
+      if (!joinedRooms.has(room)) {
+        socket.join(room);
+        joinedRooms.add(room);
+        console.log(`Socket ${socket.id} joined room ${room}`);
+      }
+    });
+
+    // 🚪 Leave branch+date room
+    socket.on("unsubscribe-branch-date", ({ branchUUID, date }) => {
+      const room = `branch-${branchUUID}-${date}`;
       if (joinedRooms.has(room)) {
         socket.leave(room);
         joinedRooms.delete(room);
@@ -55,16 +62,16 @@ export function initSocket(server) {
       }
     });
 
-    // ✅ Clean up on disconnect
+    // 🧹 Clean up
     socket.on("disconnect", () => {
-      for (const [key, socketSet] of userSockets.entries()) {
-        socketSet.delete(socket.id);
-        if (socketSet.size === 0) userSockets.delete(key);
+      for (const [key, set] of userSockets.entries()) {
+        set.delete(socket.id);
+        if (set.size === 0) userSockets.delete(key);
       }
 
-      for (const [key, socketSet] of branchSockets.entries()) {
-        socketSet.delete(socket.id);
-        if (socketSet.size === 0) branchSockets.delete(key);
+      for (const [key, set] of branchSockets.entries()) {
+        set.delete(socket.id);
+        if (set.size === 0) branchSockets.delete(key);
       }
 
       adminSockets.delete(socket.id);
@@ -74,22 +81,26 @@ export function initSocket(server) {
   return io;
 }
 
-// ✅ Emit updated slot info to all clients in a branch room
+// ✅ Emit to a branch-only room
 function emitSlotUpdate(branchUUID, slotData) {
   if (!io) throw new Error("Socket.io not initialized");
   io.to(`branch-${branchUUID}`).emit("slot-updated", slotData);
 }
 
-function getIO() {
+// ✅ Emit to a branch+date room
+function emitSlotUpdateByDate(branchUUID, date, slotData) {
   if (!io) throw new Error("Socket.io not initialized");
-  return io;
+  const room = `branch-${branchUUID}-${date}`;
+  io.to(room).emit("slot-updated", slotData);
 }
+
+// 🔁 Notify branch by direct sockets (role-based)
 function notifyBranchSockets(branchUUID, eventName, data) {
   if (!io) throw new Error("Socket.io not initialized");
-console.log("branchSockets",branchSockets)
+
   const socketSet = branchSockets.get(branchUUID);
   if (!socketSet || socketSet.size === 0) {
-    console.warn(`No sockets connected for branchUUID: ${branchUUID}`);
+    console.warn(`No sockets for branchUUID: ${branchUUID}`);
     return;
   }
 
@@ -97,12 +108,14 @@ console.log("branchSockets",branchSockets)
     io.to(socketId).emit(eventName, data);
   }
 }
+
+// 🔁 Notify user by userUUID
 function notifyUserSockets(userUUID, eventName, data) {
   if (!io) throw new Error("Socket.io not initialized");
 
   const socketSet = userSockets.get(userUUID);
   if (!socketSet || socketSet.size === 0) {
-    console.warn(`No sockets connected for userUUID: ${userUUID}`);
+    console.warn(`No sockets for userUUID: ${userUUID}`);
     return;
   }
 
@@ -110,6 +123,8 @@ function notifyUserSockets(userUUID, eventName, data) {
     io.to(socketId).emit(eventName, data);
   }
 }
+
+// 🔁 Notify all admins
 function notifyAllAdmins(eventName, data) {
   if (!io) throw new Error("Socket.io not initialized");
 
@@ -118,14 +133,19 @@ function notifyAllAdmins(eventName, data) {
   }
 }
 
+function getIO() {
+  if (!io) throw new Error("Socket.io not initialized");
+  return io;
+}
 
 export {
+  getIO,
   userSockets,
   branchSockets,
   adminSockets,
-  getIO,
-  emitSlotUpdate, // ✅ slot update emitter
-  notifyBranchSockets,
   notifyUserSockets,
-  notifyAllAdmins
+  notifyBranchSockets,
+  notifyAllAdmins,
+  emitSlotUpdate,
+  emitSlotUpdateByDate,
 };

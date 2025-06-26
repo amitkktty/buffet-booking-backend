@@ -6,6 +6,7 @@ import PaymentHistory from "../models/paymentHistory.js";
 import {
   adminSockets,
   branchSockets,
+  emitSlotUpdateByDate,
   getIO,
   notifyAllAdmins,
   notifyBranchSockets,
@@ -17,6 +18,8 @@ import { smsTemplates } from "../utils/smsTemplates.js";
 import emailTemplates from "../utils/emailTemplates.js";
 import Branch from "../models/Branch.js";
 import { convertTimeRangeTo12Hour } from "../utils/convertTimeto12HrFormat.js";
+import Slot from "../models/Slot.js";
+import { formatToYMD } from "../utils/formatToYMD.js";
 
 // Step A: Create Razorpay Order (Per-Branch)
 export const createOrder = async (req, res) => {
@@ -72,6 +75,7 @@ export const verifyPayment = async (req, res) => {
       razorpay_payment_id,
       razorpay_signature,
       bookingData,
+      onlySavePayment = false,
     } = req.body;
 
     const branchUUID = bookingData.branchUUID;
@@ -97,45 +101,79 @@ export const verifyPayment = async (req, res) => {
 
     const isValid = generatedSignature === razorpay_signature;
 
-    // Save payment record (regardless of success/failure)
+    // Save payment record
     const paymentRecord = new PaymentHistory({
-      bookingId: bookingData.id, // using UUID
+      bookingId: bookingData.id,
       userId: bookingData.userId,
       branchUUID,
       amount: bookingData.amount,
       paidAmount: isValid ? bookingData.amount : 0,
       txnId: razorpay_payment_id || null,
       status: isValid ? "success" : "failed",
+      isOnline: true,
     });
 
     await paymentRecord.save();
 
-    // Find booking using UUID
-    const booking = await Booking.findOne({ id: bookingData.id }); // use UUID field
+    // Update booking
+    const booking = await Booking.findOne({ id: bookingData.id });
     if (!booking) {
       return res
         .status(404)
         .json({ success: false, message: "Booking not found" });
     }
 
-    // Push payment UUID, not Mongo _id
     booking.payments.push(paymentRecord.id);
-    booking.isInfoCompleted = true;
-    booking.isOnline = bookingData.isOnline === "yes";
-    await booking.save(); // triggers isInfoCompleted pre-save hook
 
-    // Get branch details for notifications
+    if (!onlySavePayment) {
+      booking.isInfoCompleted = true;
+      booking.isOnline = bookingData.isOnline;
+      if (!bookingData.isOnline) {
+        booking.bookingStatus = "confirmed";
+
+        const slot = await Slot.findOne({
+          slotUUID: bookingData.slotUUID,
+        });
+
+        const totalGuests = booking.adult + booking.child;
+
+        const availableOnline = slot.availableTables - slot.totalOnlineBookings;
+        const availableOffline =
+          slot.totalTables -
+          (slot.totalOnlineBookings + slot.totalOfflineBookings);
+
+        if (bookingData.isOnline && availableOnline >= totalGuests) {
+          slot.totalOnlineBookings += totalGuests;
+        }
+        if (!bookingData.isOnline && availableOffline >= totalGuests) {
+          slot.totalOfflineBookings += totalGuests;
+        }
+        
+        await slot.save();
+        emitSlotUpdateByDate(booking.branchUUID, formatToYMD(booking.bookingDate), slot);
+      }
+    }
+    await booking.save();
+
+    // ✅ STOP HERE if onlySavePayment is true
+    if (onlySavePayment) {
+      return res.status(200).json({
+        success: true,
+        message: "Payment Successfully",
+        booking,
+      });
+    }
+
+    // ==== CONTINUE for full processing ====
+
     const branch = await Branch.findOne({ branchUUID });
     if (!branch) {
       throw new Error("Branch not found");
     }
 
-    // Send SMS notification for successful payment
+    // Send SMS (if valid payment)
     if (isValid) {
-      // Convert time to 12-hour format
       const formattedTimeSlot = convertTimeRangeTo12Hour(booking.timeSlot);
-
-      // Send SMS notification
       try {
         const smsMessage = smsTemplates.bookingConfirmation(
           branch.name,
@@ -144,11 +182,9 @@ export const verifyPayment = async (req, res) => {
           formattedTimeSlot,
           branch.contact
         );
-        const smsResult = await sendSMS(booking.phone, smsMessage, true); // Enable logging for payment confirmations
-        if (smsResult === false) {
+        const smsResult = await sendSMS(booking.phone, smsMessage, true);
+        if (!smsResult) {
           console.error(`SMS sending failed for payment ${paymentRecord.id}`);
-        } else {
-          console.log(`SMS sent successfully for payment ${paymentRecord.id}`);
         }
       } catch (smsError) {
         console.error(
@@ -158,7 +194,7 @@ export const verifyPayment = async (req, res) => {
       }
     }
 
-    // Send email if user has email
+    // Send email (if email present)
     if (booking.email) {
       try {
         const emailContent = emailTemplates.bookingConfirmation(
@@ -173,7 +209,7 @@ export const verifyPayment = async (req, res) => {
           emailContent.subject,
           emailContent.text,
           emailContent.html,
-          true // Enable logging for payment confirmations
+          true
         );
         console.log(`Email sent successfully to ${booking.email}`);
       } catch (emailError) {
@@ -184,9 +220,7 @@ export const verifyPayment = async (req, res) => {
       }
     }
 
-    // Get Socket.IO instance
-
-    // Prepare notification message
+    // Notify via sockets
     const notification = {
       message: `Booking ${booking.id} has been created.`,
       data: {
@@ -195,12 +229,14 @@ export const verifyPayment = async (req, res) => {
       },
     };
 
-    notifyBranchSockets(booking.branchUUID, "bookingCreated", notification);
-    notifyAllAdmins("notificationAdmin", notification);
+    if (isValid && !onlySavePayment) {
+      notifyBranchSockets(booking.branchUUID, "bookingCreated", notification);
+      notifyAllAdmins("notificationAdmin", notification);
+    }
 
     return res.status(200).json({
       success: true,
-      message: isValid ? "Payment verified" : "Payment failed but recorded",
+      message: isValid ? "Payment Successfully" : "Payment failed",
       paymentHistoryId: paymentRecord,
       booking,
     });
