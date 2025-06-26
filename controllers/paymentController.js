@@ -234,7 +234,7 @@ export const verifyPayment = async (req, res) => {
       notifyAllAdmins("notificationAdmin", notification);
     }
 
-    return res.status(200).json({
+    return res.status(201).json({
       success: true,
       message: isValid ? "Payment Successfully" : "Payment failed",
       paymentHistoryId: paymentRecord,

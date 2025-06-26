@@ -48,7 +48,6 @@ export const sendVerificationCode = async (req, res) => {
       return res.status(200).json({
         success: true,
         message: "Verification code sent to user",
-        code,
         expiredTime: expireDate.toISOString(),
       });
     }

@@ -821,8 +821,11 @@ export const createPayment = async (req, res) => {
     await paymentDetails.save();
 
     res.status(201).json({
+      success: true,
       message: "Payment successful",
-      data: { paymentDetails, booking },
+      // data: { paymentDetails, booking },
+      paymentHistoryId: paymentDetails,
+      booking,
     });
   } catch (error) {
     res.status(500).json({ message: "Payment failed", error: error.message });
