@@ -238,7 +238,7 @@ export const getAllBooking = async (req, res) => {
 
   if (bookingStatus && !isLead) {
     filter.bookingStatus = bookingStatus;
-    isFilterApplied = true; 
+    isFilterApplied = true;
   }
 
   if (bookingMode && !isLead) {
@@ -411,7 +411,7 @@ export const getAllPendingBooking = async (req, res) => {
         });
         return {
           ...booking.toObject(),
-          paymentHistories,
+          paymentHistory: paymentHistories,
         };
       })
     );
@@ -584,7 +584,7 @@ export const bookingConfirmation = async (req, res) => {
       }
     } else if (bookingStatus === "rejected") {
       booking.bookingStatus = "rejected";
-      booking.remark = remark; 
+      booking.remark = remark;
       if (booking.bookingStatus === "confirmed") {
         if (booking.isOnline) {
           slot.totalOnlineBookings -= totalGuests;
@@ -1109,7 +1109,9 @@ export const getBookingswithDueAmounts = async (req, res) => {
       },
       {
         $addFields: {
-          totalItems: { $ifNull: [{ $arrayElemAt: ["$metadata.total", 0] }, 0] },
+          totalItems: {
+            $ifNull: [{ $arrayElemAt: ["$metadata.total", 0] }, 0],
+          },
         },
       },
     ];
@@ -1136,5 +1138,3 @@ export const getBookingswithDueAmounts = async (req, res) => {
     });
   }
 };
-
- 
