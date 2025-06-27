@@ -124,17 +124,12 @@ export const verifyPayment = async (req, res) => {
     }
 
     booking.payments.push(paymentRecord.id);
-    booking.isInfoCompleted = true;
-    booking.isOnline = bookingData.isOnline === "yes";
-    if(booking.isOnline === false){
-      booking.bookingStatus = "confirmed";
-    }
-    await booking.save(); // triggers isInfoCompleted pre-save hook
 
     if (!onlySavePayment) {
       booking.isInfoCompleted = true;
       // booking.isOnline = bookingData.isOnline;
       console.log("bookingMode",booking.isOnline)
+      console.log(booking)
       if (!booking.isOnline) {
         booking.bookingStatus = "confirmed";
 
