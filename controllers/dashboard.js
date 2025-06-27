@@ -1,6 +1,7 @@
 import Booking from "../models/userBooking.js";
 import Branch from "../models/Branch.js";
 import PaymentHistory from "../models/paymentHistory.js";
+import Slot from "../models/Slot.js";
 
 // piechart data
 export const piechart = async (req, res) => {
@@ -324,41 +325,67 @@ export const topSlots = async (req, res) => {
     const { startDate, endDate, branchUUID } = req.query;
     const user = req.user;
 
-    const filter = { isInfoCompleted: true };
+    const filter = {};
+
     if (user.role === "branch") {
       filter.branchUUID = user.id;
-    } else {
-      if (branchUUID) {
-        filter.branchUUID = branchUUID;
-      }
+    } else if (branchUUID) {
+      filter.branchUUID = branchUUID;
     }
 
     if (startDate && endDate) {
-      const start = new Date(`${startDate} 00:00:00`);
-      const end = new Date(`${endDate} 23:59:59`);
-      filter.bookDate = { $gte: start, $lte: end };
+      const start = new Date(`${startDate}T00:00:00.000Z`);
+      const end = new Date(`${endDate}T23:59:59.999Z`);
+      filter.slotDate = { $gte: start, $lte: end };
     }
 
-   const topTimeSlots = await Booking.aggregate([
-  { $match: filter },
-  {
-    $group: {
-      _id: { timeSlot: "$timeSlot", branchUUID: "$branchUUID" },
-      count: { $sum: 1 },
-    },
-  },
-  { $sort: { count: -1 } },
-  { $limit: 5 },
-  {
-    $project: {
-      _id: 0,
-      timeSlot: "$_id.timeSlot",
-      branchId: "$_id.branchUUID",
-      totalBookings: "$count",
-    },
-  },
-]);
+    const topTimeSlots = await Slot.aggregate([
+      { $match: filter },
+      {
+        $addFields: {
+          totalBookings: {
+            $add: ["$totalOnlineBookings", "$totalOfflineBookings"],
+          },
+          bookingPercentage: {
+            $cond: [
+              { $eq: ["$totalTables", 0] },
+              0,
+              {
+                $multiply: [
+                  {
+                    $divide: [
+                      {
+                        $add: ["$totalOnlineBookings", "$totalOfflineBookings"],
+                      },
+                      "$totalTables",
+                    ],
+                  },
+                  100,
+                ],
+              },
+            ],
+          },
+        },
+      },
+      { $sort: { bookingPercentage: -1 } },
+      { $limit: 5 },
+      {
+        $project: {
+          _id: 0,
+          slotUUID: 1,
+          slotDate: 1,
+          slotTime: 1,
+          branchUUID: 1,
+          totalTables: 1,
+          totalOnlineBookings: 1,
+          totalOfflineBookings: 1,
+          totalBookings: 1,
+          bookingPercentage: { $round: ["$bookingPercentage", 2] },
+        },
+      },
+    ]);
 
+    console.log("topTimeSlots1111111",topTimeSlots)
 
     res.status(200).json({
       success: true,
@@ -366,7 +393,7 @@ export const topSlots = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({
-      message: "Failed to fetch top time slots",
+      message: "Failed to fetch top slots",
       error: error.message,
     });
   }
@@ -576,7 +603,7 @@ export const getDailyRevenue = async (req, res) => {
 export const getMonthlyBookings = async (req, res) => {
   try {
     const { branchUUID, year } = req.query;
-     const role = req.user.role;
+    const role = req.user.role;
 
     // Validate role
     if (role !== "admin" && role !== "branch") {
@@ -638,70 +665,70 @@ export const getMonthlyBookings = async (req, res) => {
       },
       {
         $project: {
-          _id: 0, 
+          _id: 0,
           month: "$_id",
-          data:{
-          confirmed: {
-            $sum: {
-              $map: {
-                input: {
-                  $filter: {
-                    input: "$statuses",
-                    as: "item",
-                    cond: { $eq: ["$$item.status", "confirmed"] },
+          data: {
+            confirmed: {
+              $sum: {
+                $map: {
+                  input: {
+                    $filter: {
+                      input: "$statuses",
+                      as: "item",
+                      cond: { $eq: ["$$item.status", "confirmed"] },
+                    },
                   },
+                  as: "s",
+                  in: "$$s.count",
                 },
-                as: "s",
-                in: "$$s.count",
+              },
+            },
+            pending: {
+              $sum: {
+                $map: {
+                  input: {
+                    $filter: {
+                      input: "$statuses",
+                      as: "item",
+                      cond: { $eq: ["$$item.status", "pending"] },
+                    },
+                  },
+                  as: "s",
+                  in: "$$s.count",
+                },
+              },
+            },
+            rejected: {
+              $sum: {
+                $map: {
+                  input: {
+                    $filter: {
+                      input: "$statuses",
+                      as: "item",
+                      cond: { $eq: ["$$item.status", "rejected"] },
+                    },
+                  },
+                  as: "s",
+                  in: "$$s.count",
+                },
+              },
+            },
+            "transfer requested": {
+              $sum: {
+                $map: {
+                  input: {
+                    $filter: {
+                      input: "$statuses",
+                      as: "item",
+                      cond: { $eq: ["$$item.status", "transfer requested"] },
+                    },
+                  },
+                  as: "s",
+                  in: "$$s.count",
+                },
               },
             },
           },
-          pending: {
-            $sum: {
-              $map: {
-                input: {
-                  $filter: {
-                    input: "$statuses",
-                    as: "item",
-                    cond: { $eq: ["$$item.status", "pending"] },
-                  },
-                },
-                as: "s",
-                in: "$$s.count",
-              },
-            },
-          },
-          rejected: {
-            $sum: {
-              $map: {
-                input: {
-                  $filter: {
-                    input: "$statuses",
-                    as: "item",
-                    cond: { $eq: ["$$item.status", "rejected"] },
-                  },
-                },
-                as: "s",
-                in: "$$s.count",
-              },
-            },
-          },
-          "transfer requested": {
-            $sum: {
-              $map: {
-                input: {
-                  $filter: {
-                    input: "$statuses",
-                    as: "item",
-                    cond: { $eq: ["$$item.status", "transfer requested"] },
-                  },
-                },
-                as: "s",
-                in: "$$s.count",
-              },
-            },
-          },
-        },
         },
       },
       { $sort: { month: 1 } },
@@ -716,8 +743,8 @@ export const getMonthlyBookings = async (req, res) => {
 
 export const getMonthlyRevenue = async (req, res) => {
   try {
-   const {  branchUUID, year } = req.query;
-   const role =req.user.role;
+    const { branchUUID, year } = req.query;
+    const role = req.user.role;
 
     // Allow only admin and branch roles
     if (role !== "admin" && role !== "branch") {
@@ -737,7 +764,7 @@ export const getMonthlyRevenue = async (req, res) => {
     // Admin with no branchUUID => matchStage stays empty (all branches)
 
     const revenue = await PaymentHistory.aggregate([
-      { $match: matchStage }, 
+      { $match: matchStage },
 
       // Lookup bookings
       {
