@@ -15,10 +15,12 @@ import { convertTimeRangeTo12Hour } from "../utils/convertTimeto12HrFormat.js";
 import emailTemplates from "../utils/emailTemplates.js";
 import Slot from "../models/Slot.js";
 import {
+  emitSlotUpdateByDate,
   notifyAllAdmins,
   notifyBranchSockets,
   notifyUserSockets,
 } from "../middleware/sockets.js";
+import { formatToYMD } from "../utils/formatToYMD.js";
 
 // partial booking
 export const partialBooking = async (req, res) => {
@@ -497,10 +499,14 @@ export const bookingConfirmation = async (req, res) => {
       transferSlotId = "",
       remark = "",
     } = req.body || {};
-
+    let slotTimes = "";
     const booking = await Booking.findOne({ id });
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
+    }
+    if (transferSlotId) {
+      const branchSlot = await Slot.findOne({ slotUUID: transferSlotId });
+      slotTimes = branchSlot.slotTime;
     }
 
     const slot = await Slot.findOne({
@@ -556,6 +562,7 @@ export const bookingConfirmation = async (req, res) => {
 
         if (transferSlotId) {
           const prev = booking.slotUUID;
+          booking.timeSlot = slotTimes;
           booking.transferSlotId = prev;
           booking.slotUUID = transferSlotId;
 
@@ -567,6 +574,11 @@ export const bookingConfirmation = async (req, res) => {
               prevSlot.totalOfflineBookings -= totalGuests;
             }
             await prevSlot.save();
+            emitSlotUpdateByDate(
+              booking.branchUUID,
+              formatToYMD(booking.bookingDate),
+              prevSlot
+            );
           }
         }
       }
@@ -585,6 +597,7 @@ export const bookingConfirmation = async (req, res) => {
 
       if (transferSlotId) {
         const prev = booking.slotUUID;
+        booking.timeSlot = slotTimes;
         booking.transferSlotId = prev;
         booking.slotUUID = transferSlotId;
 
@@ -596,6 +609,11 @@ export const bookingConfirmation = async (req, res) => {
             prevSlot.totalOfflineBookings -= totalGuests;
           }
           await prevSlot.save();
+          emitSlotUpdateByDate(
+            booking.branchUUID,
+            formatToYMD(booking.bookingDate),
+            prevSlot
+          );
         }
 
         if (slot) {
@@ -620,6 +638,11 @@ export const bookingConfirmation = async (req, res) => {
 
     await booking.save();
     await slot.save();
+    emitSlotUpdateByDate(
+      booking.branchUUID,
+      formatToYMD(booking.bookingDate),
+      slot
+    );
 
     const paymentHistories = await PaymentHistory.find({
       bookingId: booking.id,
@@ -731,12 +754,20 @@ export const bookingConfirmation = async (req, res) => {
 // Payments
 export const createPayment = async (req, res) => {
   const { bookingId } = req.params;
-  const { userId, branchUUID, amount, paidAmount } = req.body;
+  const {
+    userId,
+    branchUUID,
+    amount,
+    paidAmount,
+    slotUUID,
+    onlySavePayment = false,
+  } = req.body;
+
   try {
     if (!userId || !branchUUID || !amount || !paidAmount) {
       return res.status(404).json({ message: "All fields are required" });
     }
-    const paymentDetails = new PaymentHistory({
+    const paymentDetails = new paymentHistory({
       userId,
       branchUUID,
       amount,
@@ -744,19 +775,53 @@ export const createPayment = async (req, res) => {
       bookingId,
       isOnline: false,
     });
-    await paymentDetails.save();
+
     const booking = await Booking.findOne({ id: bookingId });
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+
+    // Always push payment ID to booking
     booking.payments.push(paymentDetails.id);
-    booking.isInfoCompleted = true;
-    booking.isOnline = false;
-    booking.bookingStatus = "confirmed";
-    booking.bookingStatus = "confirmed";
+
+    if (!onlySavePayment) {
+      const slot = await Slot.findOne({ slotUUID });
+      if (!slot) {
+        return res.status(404).json({ message: "Slot not found" });
+      }
+
+      // Update offline booking count
+      slot.totalOfflineBookings =
+        slot.totalOfflineBookings + booking.adult + booking.child;
+
+      // Validate table availability
+      if (
+        slot.totalTables <
+        slot.totalOfflineBookings + slot.totalOnlineBookings
+      ) {
+        return res.status(404).json({ message: "Table Not available" });
+      }
+
+      // Update booking info
+      booking.isInfoCompleted = true;
+      booking.isOnline = false;
+      booking.bookingStatus = "confirmed";
+
+      await slot.save();
+      emitSlotUpdateByDate(
+        booking.branchUUID,
+        formatToYMD(booking.bookingDate),
+        slot
+      );
+    }
 
     await booking.save();
-    
     res.status(201).json({
-      message: "Payment successfull",
-      data: { paymentDetails, booking },
+      success: true,
+      message: "Payment successful",
+      // data: { paymentDetails, booking },
+      paymentHistoryId: paymentDetails,
+      booking,
     });
   } catch (error) {
     res.status(500).json({ message: "Payment failed", error: error.message });

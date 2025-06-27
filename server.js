@@ -69,7 +69,7 @@ app.use("/api/test", testRoute );
 app.use("api/ticket", ticketRoutes);
 
 // Initialize Socket.IO
-initSocket(server);
+initSocket(server);  
 
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
