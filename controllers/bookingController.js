@@ -182,7 +182,7 @@ export const getAllBooking = async (req, res) => {
     isLead,
   } = req.query;
 
-  const pageNum = parseInt(page);
+  let pageNum = parseInt(page);
   const limitNum = parseInt(limit);
   const filter = {};
   let isFilterApplied = false;
@@ -221,8 +221,11 @@ export const getAllBooking = async (req, res) => {
       { name: { $regex: search, $options: "i" } },
       { phone: { $regex: search, $options: "i" } },
       { email: { $regex: search, $options: "i" } },
+      {id: {$regex: search, $options: "i" } },
+      {userId: {$regex: search, $options: "i" }},
     ];
     isFilterApplied = true;
+    pageNum = 1
   }
 
   if (source && !isLead) {
@@ -993,12 +996,10 @@ export const addDuePaymentByBookingId = async (req, res) => {
 export const getBookingswithDueAmounts = async (req, res) => {
   try {
     const {
-      phone,
-      userId,
       branchUUID,
       page = 1,
       limit = 10,
-      search = "",
+      search="",
     } = req.query;
     const { role, id: requesterId } = req.user;
 
@@ -1011,8 +1012,7 @@ export const getBookingswithDueAmounts = async (req, res) => {
 
     // Booking-based filters
     const bookingFilters = {};
-    if (userId) bookingFilters.userId = userId;
-    if (phone) bookingFilters.phone = phone;
+  
 
     if (role === "admin") {
       if (branchUUID) bookingFilters.branchUUID = branchUUID;
@@ -1043,6 +1043,9 @@ export const getBookingswithDueAmounts = async (req, res) => {
           $or: [
             { "booking.name": { $regex: search, $options: "i" } },
             { "booking.phone": { $regex: search, $options: "i" } },
+              { "booking.email": { $regex: search, $options: "i" } },
+        { "booking.userId": { $regex: search, $options: "i" } },
+        { "booking.id": { $regex: search, $options: "i" } },
           ],
         }
       : {};
