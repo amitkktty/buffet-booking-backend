@@ -221,9 +221,11 @@ export const getAllBooking = async (req, res) => {
       { name: { $regex: search, $options: "i" } },
       { phone: { $regex: search, $options: "i" } },
       { email: { $regex: search, $options: "i" } },
+      { id: { $regex: search, $options: "i" } },
+      { userId: { $regex: search, $options: "i" } },
     ];
     isFilterApplied = true;
-    pageNum = 1; // Reset to first page if search is applied
+    pageNum = 1;
   }
 
   if (source && !isLead) {
@@ -906,30 +908,21 @@ export const addDuePaymentByBookingId = async (req, res) => {
 
 export const getBookingswithDueAmounts = async (req, res) => {
   try {
-    const {
-      phone,
-      userId,
-      branchUUID,
-      page = 1,
-      limit = 10,
-      search = "",
-    } = req.query;
+    const { branchUUID, page = 1, limit = 10, search = "" } = req.query;
     const { role, id: requesterId } = req.user;
 
     let pageNum = parseInt(page);
-    if (search.trim()) {
+    const pageLimit = parseInt(limit);
+    const isSearching = search?.trim();
+    if (isSearching) {
       pageNum = 1;
     }
-    const pageLimit = parseInt(limit);
-    const skip = (pageNum - 1) * pageLimit;
 
     // Match due amounts only
     const matchStage = { dueAmount: { $gt: 0 } };
 
     // Booking-based filters
     const bookingFilters = {};
-    if (userId) bookingFilters.userId = userId;
-    if (phone) bookingFilters.phone = phone;
 
     if (role === "admin") {
       if (branchUUID) bookingFilters.branchUUID = branchUUID;
@@ -960,6 +953,9 @@ export const getBookingswithDueAmounts = async (req, res) => {
           $or: [
             { "booking.name": { $regex: search, $options: "i" } },
             { "booking.phone": { $regex: search, $options: "i" } },
+            { "booking.email": { $regex: search, $options: "i" } },
+            { "booking.userId": { $regex: search, $options: "i" } },
+            { "booking.id": { $regex: search, $options: "i" } },
           ],
         }
       : {};
@@ -1021,7 +1017,7 @@ export const getBookingswithDueAmounts = async (req, res) => {
       {
         $facet: {
           metadata: [{ $count: "total" }],
-          data: [{ $skip: skip }, { $limit: pageLimit }],
+          data: [{ $skip: (pageNum - 1) * pageLimit }, { $limit: pageLimit }],
         },
       },
       {
