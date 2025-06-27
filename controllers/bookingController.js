@@ -579,7 +579,7 @@ export const bookingConfirmation = async (req, res) => {
       }
     } else if (bookingStatus === "rejected") {
       booking.bookingStatus = "rejected";
-      booking.remark = remark;
+      booking.remark = remark; 
       if (booking.bookingStatus === "confirmed") {
         if (booking.isOnline) {
           slot.totalOnlineBookings -= totalGuests;
@@ -739,7 +739,7 @@ export const bookingConfirmation = async (req, res) => {
 // Payments
 export const createPayment = async (req, res) => {
   const { bookingId } = req.params;
-  const { userId, branchUUID, amount, paidAmount, slotUUID } = req.body;
+  const { userId, branchUUID, amount, paidAmount, slotUUID, isNewBookingPayment = false } = req.body;
   try {
     if (!userId || !branchUUID || !amount || !paidAmount) {
       return res.status(404).json({ message: "All fields are required" });
@@ -754,21 +754,27 @@ export const createPayment = async (req, res) => {
     });
     
     const booking = await Booking.findOne({ id: bookingId });
-    const slot = await Slot.findOne({slotUUID});
+  
+  
+    const slot = isNewBookingPayment && await Slot.findOne({slotUUID});
+    if(isNewBookingPayment)
+      {
     slot.totalOfflineBookings = slot.totalOfflineBookings + booking.adult + booking.child;
     if(slot.totalTables < (slot.totalOfflineBookings + slot.totalOnlineBookings))
     {
       return res.status(404).json({message: "Table Not availbale"});
     }
+  }
   
     booking.payments.push(paymentDetails.id);
     booking.isInfoCompleted = true;
     booking.isOnline = false;
     booking.bookingStatus = "confirmed";
-    booking.bookingStatus = "confirmed";
+  
     await slot.save();
-    await booking.save();
     await paymentDetails.save();
+    await booking.save();
+    
     res.status(201).json({
       message: "Payment successfull",
       data: { paymentDetails, booking },
