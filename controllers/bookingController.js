@@ -406,12 +406,15 @@ export const getAllPendingBooking = async (req, res) => {
     const pendingBooking = await Booking.find(filter);
     const bookingPaymentData = await Promise.all(
       pendingBooking.map(async (booking) => {
-        const paymentHistories = await PaymentHistory.find({
+        const paymentHistory = await PaymentHistory.find({
           bookingId: booking.id,
-        });
+        })
+          .sort({ paymentDate: -1 }) // Sort by the most recent payment date
+          .limit(1); // Only get the latest one
+
         return {
           ...booking.toObject(),
-          paymentHistory: paymentHistories,
+          paymentHistory: paymentHistory.length > 0 ? paymentHistory[0] : null, // Return the latest payment history or null if none
         };
       })
     );
