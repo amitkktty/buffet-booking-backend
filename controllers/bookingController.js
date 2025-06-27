@@ -238,7 +238,7 @@ export const getAllBooking = async (req, res) => {
 
   if (bookingStatus && !isLead) {
     filter.bookingStatus = bookingStatus;
-    isFilterApplied = true; 
+    isFilterApplied = true;
   }
 
   if (bookingMode && !isLead) {
@@ -1043,6 +1043,8 @@ export const getBookingswithDueAmounts = async (req, res) => {
           $or: [
             { "booking.name": { $regex: search, $options: "i" } },
             { "booking.phone": { $regex: search, $options: "i" } },
+            { "booking.userId": { $regex: search, $options: "i" } },
+            { "booking.id": { $regex: search, $options: "i" } },
           ],
         }
       : {};
@@ -1109,7 +1111,9 @@ export const getBookingswithDueAmounts = async (req, res) => {
       },
       {
         $addFields: {
-          totalItems: { $ifNull: [{ $arrayElemAt: ["$metadata.total", 0] }, 0] },
+          totalItems: {
+            $ifNull: [{ $arrayElemAt: ["$metadata.total", 0] }, 0],
+          },
         },
       },
     ];
@@ -1136,5 +1140,3 @@ export const getBookingswithDueAmounts = async (req, res) => {
     });
   }
 };
-
- 
