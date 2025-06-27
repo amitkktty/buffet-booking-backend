@@ -34,7 +34,7 @@ export const createBranch = async (req, res) => {
     let slotData = [];
     if (slots) {
       try {
-        slotData = JSON.parse(slots);
+        slotData = typeof slots === "string" ? JSON.parse(slots) : slots;
       } catch (e) {
         return res.status(400).json({
           status: "error",
@@ -43,11 +43,16 @@ export const createBranch = async (req, res) => {
       }
     }
 
-    const existingBranch = await Branch.findOne({ email });
+    const existingBranch = await Branch.findOne({
+      $or: [{ email }, { contact }],
+    });
     if (existingBranch) {
       return res.status(400).json({
         status: "error",
-        message: "Branch with this email already exists",
+        message:
+          existingBranch.email === email
+            ? "Branch with this email already exists"
+            : "Branch with this contact number already exists",
       });
     }
 
@@ -183,6 +188,17 @@ export const createBranch = async (req, res) => {
       },
     });
   } catch (err) {
+    if (err.code === 11000) {
+      const dupField = Object.keys(err.keyPattern)[0];
+      return res.status(400).json({
+        status: "error",
+        message:
+          dupField === "email"
+            ? "Branch with this email already exists"
+            : "Branch with this contact number already exists",
+      });
+    }
+
     res.status(500).json({
       status: "error",
       message: "Failed to create branch",
@@ -196,6 +212,16 @@ export const updateBranchAllDetails = async (req, res) => {
     const { branchUUID } = req.params;
     const updates = req.body;
     const slotUpdates = JSON.parse(updates.slots || "[]");
+
+    const { role, id: userBranchUUID } = req.user; // Here we use `id` (which holds branchUUID) from the token
+
+    //  Authorization: only the branch owner or admin can update
+    if (role === "branch" && userBranchUUID !== branchUUID) {
+      return res.status(403).json({
+        status: "error",
+        message: "Unauthorized: You can only update your own branch",
+      });
+    }
 
     const branch = await Branch.findOne({ branchUUID });
     if (!branch) {
@@ -337,7 +363,7 @@ export const getBranchByUUID = async (req, res) => {
       });
     }
 
-    const slots = await Slot.find({ branchUUID}).sort({
+    const slots = await Slot.find({ branchUUID }).sort({
       slotTime: 1,
     });
 
@@ -415,12 +441,11 @@ export const getAllBranchesBasicInfo = async (req, res) => {
       { isActive: true },
       "branchUUID name contact mapLink authorizedPerson address"
     );
-   
+
     res.status(200).json({
       status: "success",
       message: "Basic branch info fetched",
       data: branches,
-
     });
   } catch (error) {
     res.status(500).json({
@@ -436,7 +461,7 @@ export const uploadBranchPhoto = async (req, res) => {
     const branch = await Branch.findOne({
       branchUUID: req.params.branchUUID,
     });
-    if (!branch) return res.status(404).send("Branch not found");
+     if (!branch) return res.status(404).send("Branch not found");
 
     branch.displayPhoto = `/uploads/${req.file.filename}`;
     await branch.save();

@@ -15,10 +15,12 @@ import { convertTimeRangeTo12Hour } from "../utils/convertTimeto12HrFormat.js";
 import emailTemplates from "../utils/emailTemplates.js";
 import Slot from "../models/Slot.js";
 import {
+  emitSlotUpdateByDate,
   notifyAllAdmins,
   notifyBranchSockets,
   notifyUserSockets,
 } from "../middleware/sockets.js";
+import { formatToYMD } from "../utils/formatToYMD.js";
 
 // partial booking
 export const partialBooking = async (req, res) => {
@@ -236,7 +238,7 @@ export const getAllBooking = async (req, res) => {
 
   if (bookingStatus && !isLead) {
     filter.bookingStatus = bookingStatus;
-    isFilterApplied = true;
+    isFilterApplied = true; 
   }
 
   if (bookingMode && !isLead) {
@@ -502,18 +504,16 @@ export const bookingConfirmation = async (req, res) => {
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
-    if(transferSlotId)
-    {
-      const branchSlot = await Slot.findOne({slotUUID: transferSlotId});
+    if (transferSlotId) {
+      const branchSlot = await Slot.findOne({ slotUUID: transferSlotId });
       slotTimes = branchSlot.slotTime;
-      
     }
 
     const slot = await Slot.findOne({
       slotUUID:
         bookingStatus === "transfer requested"
           ? transferSlotId
-          : booking.slotUUID, 
+          : booking.slotUUID,
     });
 
     if (!slot) {
@@ -562,7 +562,7 @@ export const bookingConfirmation = async (req, res) => {
 
         if (transferSlotId) {
           const prev = booking.slotUUID;
-           booking.timeSlot = slotTimes;
+          booking.timeSlot = slotTimes;
           booking.transferSlotId = prev;
           booking.slotUUID = transferSlotId;
 
@@ -574,6 +574,11 @@ export const bookingConfirmation = async (req, res) => {
               prevSlot.totalOfflineBookings -= totalGuests;
             }
             await prevSlot.save();
+            emitSlotUpdateByDate(
+              booking.branchUUID,
+              formatToYMD(booking.bookingDate),
+              prevSlot
+            );
           }
         }
       }
@@ -604,6 +609,11 @@ export const bookingConfirmation = async (req, res) => {
             prevSlot.totalOfflineBookings -= totalGuests;
           }
           await prevSlot.save();
+          emitSlotUpdateByDate(
+            booking.branchUUID,
+            formatToYMD(booking.bookingDate),
+            prevSlot
+          );
         }
 
         if (slot) {
@@ -628,6 +638,11 @@ export const bookingConfirmation = async (req, res) => {
 
     await booking.save();
     await slot.save();
+    emitSlotUpdateByDate(
+      booking.branchUUID,
+      formatToYMD(booking.bookingDate),
+      slot
+    );
 
     const paymentHistories = await PaymentHistory.find({
       bookingId: booking.id,
@@ -739,12 +754,20 @@ export const bookingConfirmation = async (req, res) => {
 // Payments
 export const createPayment = async (req, res) => {
   const { bookingId } = req.params;
-  const { userId, branchUUID, amount, paidAmount, slotUUID, isNewBookingPayment = false } = req.body;
+  const {
+    userId,
+    branchUUID,
+    amount,
+    paidAmount,
+    slotUUID,
+    onlySavePayment = false,
+  } = req.body;
+
   try {
     if (!userId || !branchUUID || !amount || !paidAmount) {
       return res.status(404).json({ message: "All fields are required" });
     }
-    const paymentDetails = new PaymentHistory({
+    const paymentDetails = new paymentHistory({
       userId,
       branchUUID,
       amount,
@@ -752,32 +775,53 @@ export const createPayment = async (req, res) => {
       bookingId,
       isOnline: false,
     });
-    
+
     const booking = await Booking.findOne({ id: bookingId });
-  
-  
-    const slot = isNewBookingPayment && await Slot.findOne({slotUUID});
-    if(isNewBookingPayment)
-      {
-    slot.totalOfflineBookings = slot.totalOfflineBookings + booking.adult + booking.child;
-    if(slot.totalTables < (slot.totalOfflineBookings + slot.totalOnlineBookings))
-    {
-      return res.status(404).json({message: "Table Not availbale"});
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
     }
-  }
-  
+
+    // Always push payment ID to booking
     booking.payments.push(paymentDetails.id);
-    booking.isInfoCompleted = true;
-    booking.isOnline = false;
-    booking.bookingStatus = "confirmed";
-  
-    await slot.save();
-    await paymentDetails.save();
+
+    if (!onlySavePayment) {
+      const slot = await Slot.findOne({ slotUUID });
+      if (!slot) {
+        return res.status(404).json({ message: "Slot not found" });
+      }
+
+      // Update offline booking count
+      slot.totalOfflineBookings =
+        slot.totalOfflineBookings + booking.adult + booking.child;
+
+      // Validate table availability
+      if (
+        slot.totalTables <
+        slot.totalOfflineBookings + slot.totalOnlineBookings
+      ) {
+        return res.status(404).json({ message: "Table Not available" });
+      }
+
+      // Update booking info
+      booking.isInfoCompleted = true;
+      booking.isOnline = false;
+      booking.bookingStatus = "confirmed";
+
+      await slot.save();
+      emitSlotUpdateByDate(
+        booking.branchUUID,
+        formatToYMD(booking.bookingDate),
+        slot
+      );
+    }
+
     await booking.save();
-    
     res.status(201).json({
-      message: "Payment successfull",
-      data: { paymentDetails, booking },
+      success: true,
+      message: "Payment successful",
+      // data: { paymentDetails, booking },
+      paymentHistoryId: paymentDetails,
+      booking,
     });
   } catch (error) {
     res.status(500).json({ message: "Payment failed", error: error.message });
@@ -948,21 +992,25 @@ export const addDuePaymentByBookingId = async (req, res) => {
 
 export const getBookingswithDueAmounts = async (req, res) => {
   try {
-    const { phone, userId, branchUUID } = req.query;
+    const {
+      phone,
+      userId,
+      branchUUID,
+      page = 1,
+      limit = 10,
+      search = "",
+    } = req.query;
     const { role, id: requesterId } = req.user;
 
-    console.log("🔐 Authenticated Request:");
-    console.log("  → Role:", role);
-    console.log("  → Requester ID:", requesterId);
-    console.log("📥 Query Parameters:", { phone, userId, branchUUID });
+    const pageNum = parseInt(page);
+    const pageLimit = parseInt(limit);
+    const skip = (pageNum - 1) * pageLimit;
 
     // Match due amounts only
     const matchStage = { dueAmount: { $gt: 0 } };
 
     // Booking-based filters
     const bookingFilters = {};
-
-    // Apply filter conditions
     if (userId) bookingFilters.userId = userId;
     if (phone) bookingFilters.phone = phone;
 
@@ -973,13 +1021,10 @@ export const getBookingswithDueAmounts = async (req, res) => {
     } else if (role === "user") {
       bookingFilters.userId = requesterId;
     } else {
-      console.warn(" Unauthorized role attempted access:", role);
       return res
         .status(403)
         .json({ success: false, message: "Unauthorized role" });
     }
-
-    console.log(" Booking Filters:", bookingFilters);
 
     const bookingMatchStage = Object.keys(bookingFilters).length
       ? {
@@ -992,22 +1037,33 @@ export const getBookingswithDueAmounts = async (req, res) => {
         }
       : null;
 
+    // Optional search on name or phone
+    const searchRegex = search.trim()
+      ? {
+          $or: [
+            { "booking.name": { $regex: search, $options: "i" } },
+            { "booking.phone": { $regex: search, $options: "i" } },
+          ],
+        }
+      : {};
+
+    // Full aggregation pipeline
     const pipeline = [
       { $match: matchStage },
       {
         $lookup: {
           from: "bookings",
           localField: "bookingId",
-          foreignField: "id", // Use "_id" if joining with Mongo's ObjectId
+          foreignField: "id",
           as: "booking",
         },
       },
       { $unwind: "$booking" },
-      // Always exclude rejected bookings
       {
         $match: {
           "booking.bookingStatus": { $ne: "rejected" },
           ...(bookingMatchStage ? bookingMatchStage.$match : {}),
+          ...searchRegex,
         },
       },
       {
@@ -1045,21 +1101,34 @@ export const getBookingswithDueAmounts = async (req, res) => {
         },
       },
       { $sort: { paymentDate: -1 } },
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [{ $skip: skip }, { $limit: pageLimit }],
+        },
+      },
+      {
+        $addFields: {
+          totalItems: { $ifNull: [{ $arrayElemAt: ["$metadata.total", 0] }, 0] },
+        },
+      },
     ];
 
-    console.log("🔍 Aggregation Pipeline:", JSON.stringify(pipeline, null, 2));
+    const result = await PaymentHistory.aggregate(pipeline);
 
-    const dueBookings = await PaymentHistory.aggregate(pipeline);
-
-    console.log("📊 Aggregation Result Count:", dueBookings.length);
+    const paginatedResults = result[0]?.data || [];
+    const totalItems = result[0]?.totalItems || 0;
 
     return res.status(200).json({
       success: true,
-      count: dueBookings.length,
-      data: dueBookings,
+      count: paginatedResults.length,
+      totalItems,
+      currentPage: pageNum,
+      totalPages: Math.ceil(totalItems / pageLimit),
+      data: paginatedResults,
     });
   } catch (error) {
-    console.error("❌ Error fetching due bookings:", error);
+    console.error(" Error fetching due bookings:", error);
     return res.status(500).json({
       success: false,
       message: "Server error",
@@ -1067,3 +1136,5 @@ export const getBookingswithDueAmounts = async (req, res) => {
     });
   }
 };
+
+ 

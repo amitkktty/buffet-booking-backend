@@ -20,7 +20,7 @@ import otpRoutes from "./routes/otpVerificationRoutes.js";
 import "./scheduler/retryScheduler.js";
 import priceRoutes from "./routes/priceRoute.js";
 import testRoute from "./routes/testRoute.js"; 
-
+import ticketRoutes from "./routes/ticket.route.js"
 
 
 const __filename = fileURLToPath(import.meta.url);
@@ -67,9 +67,10 @@ app.use("/api", dashboardRoute);
 app.use("/api/otp", otpRoutes);
 app.use("/api", priceRoutes);
 app.use("/api/test", testRoute );
+app.use("api/ticket", ticketRoutes);
 
 // Initialize Socket.IO
-initSocket(server);
+initSocket(server);  
 
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => console.log(`Server running on port ${PORT}`));

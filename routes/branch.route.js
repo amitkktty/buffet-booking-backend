@@ -20,7 +20,7 @@ const branchPhotoUpload = upload("branch");
 router.post(
   "/",
   authenticate,
-  authorize(["admin"]),
+  authorize(["admin"]), 
   branchPhotoUpload.single("displayPhoto"),
   createBranch
 );
@@ -42,7 +42,7 @@ router.post(
 router.put(
   "/:branchUUID",
   authenticate,
-  authorize(["admin"]),
+  authorize(["admin","branch"]),
   branchPhotoUpload.single("displayPhoto"),
   updateBranchAllDetails
 );
