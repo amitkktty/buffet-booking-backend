@@ -236,7 +236,7 @@ export const getAllBooking = async (req, res) => {
 
   if (bookingStatus && !isLead) {
     filter.bookingStatus = bookingStatus;
-    isFilterApplied = true;
+    isFilterApplied = true; 
   }
 
   if (bookingMode && !isLead) {
@@ -736,7 +736,7 @@ export const createPayment = async (req, res) => {
     if (!userId || !branchUUID || !amount || !paidAmount) {
       return res.status(404).json({ message: "All fields are required" });
     }
-    const paymentDetails = new paymentHistory({
+    const paymentDetails = new PaymentHistory({
       userId,
       branchUUID,
       amount,
@@ -753,6 +753,7 @@ export const createPayment = async (req, res) => {
     booking.bookingStatus = "confirmed";
 
     await booking.save();
+    
     res.status(201).json({
       message: "Payment successfull",
       data: { paymentDetails, booking },
@@ -926,21 +927,25 @@ export const addDuePaymentByBookingId = async (req, res) => {
 
 export const getBookingswithDueAmounts = async (req, res) => {
   try {
-    const { phone, userId, branchUUID } = req.query;
+    const {
+      phone,
+      userId,
+      branchUUID,
+      page = 1,
+      limit = 10,
+      search = "",
+    } = req.query;
     const { role, id: requesterId } = req.user;
 
-    console.log("🔐 Authenticated Request:");
-    console.log("  → Role:", role);
-    console.log("  → Requester ID:", requesterId);
-    console.log("📥 Query Parameters:", { phone, userId, branchUUID });
+    const pageNum = parseInt(page);
+    const pageLimit = parseInt(limit);
+    const skip = (pageNum - 1) * pageLimit;
 
     // Match due amounts only
     const matchStage = { dueAmount: { $gt: 0 } };
 
     // Booking-based filters
     const bookingFilters = {};
-
-    // Apply filter conditions
     if (userId) bookingFilters.userId = userId;
     if (phone) bookingFilters.phone = phone;
 
@@ -951,13 +956,10 @@ export const getBookingswithDueAmounts = async (req, res) => {
     } else if (role === "user") {
       bookingFilters.userId = requesterId;
     } else {
-      console.warn(" Unauthorized role attempted access:", role);
       return res
         .status(403)
         .json({ success: false, message: "Unauthorized role" });
     }
-
-    console.log(" Booking Filters:", bookingFilters);
 
     const bookingMatchStage = Object.keys(bookingFilters).length
       ? {
@@ -970,22 +972,33 @@ export const getBookingswithDueAmounts = async (req, res) => {
         }
       : null;
 
+    // Optional search on name or phone
+    const searchRegex = search.trim()
+      ? {
+          $or: [
+            { "booking.name": { $regex: search, $options: "i" } },
+            { "booking.phone": { $regex: search, $options: "i" } },
+          ],
+        }
+      : {};
+
+    // Full aggregation pipeline
     const pipeline = [
       { $match: matchStage },
       {
         $lookup: {
           from: "bookings",
           localField: "bookingId",
-          foreignField: "id", // Use "_id" if joining with Mongo's ObjectId
+          foreignField: "id",
           as: "booking",
         },
       },
       { $unwind: "$booking" },
-      // Always exclude rejected bookings
       {
         $match: {
           "booking.bookingStatus": { $ne: "rejected" },
           ...(bookingMatchStage ? bookingMatchStage.$match : {}),
+          ...searchRegex,
         },
       },
       {
@@ -1023,21 +1036,34 @@ export const getBookingswithDueAmounts = async (req, res) => {
         },
       },
       { $sort: { paymentDate: -1 } },
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: [{ $skip: skip }, { $limit: pageLimit }],
+        },
+      },
+      {
+        $addFields: {
+          totalItems: { $ifNull: [{ $arrayElemAt: ["$metadata.total", 0] }, 0] },
+        },
+      },
     ];
 
-    console.log("🔍 Aggregation Pipeline:", JSON.stringify(pipeline, null, 2));
+    const result = await PaymentHistory.aggregate(pipeline);
 
-    const dueBookings = await PaymentHistory.aggregate(pipeline);
-
-    console.log("📊 Aggregation Result Count:", dueBookings.length);
+    const paginatedResults = result[0]?.data || [];
+    const totalItems = result[0]?.totalItems || 0;
 
     return res.status(200).json({
       success: true,
-      count: dueBookings.length,
-      data: dueBookings,
+      count: paginatedResults.length,
+      totalItems,
+      currentPage: pageNum,
+      totalPages: Math.ceil(totalItems / pageLimit),
+      data: paginatedResults,
     });
   } catch (error) {
-    console.error("❌ Error fetching due bookings:", error);
+    console.error(" Error fetching due bookings:", error);
     return res.status(500).json({
       success: false,
       message: "Server error",
@@ -1045,3 +1071,5 @@ export const getBookingswithDueAmounts = async (req, res) => {
     });
   }
 };
+
+ 

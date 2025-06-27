@@ -86,8 +86,8 @@ export const verifyPayment = async (req, res) => {
     if (!branchSecret) {
       return res
         .status(404)
-        .json({ success: false, message: "Branch credentials not found" });
-    }
+        .json({ success: false, message: "Branch secret credentials not found" });
+    } 
 
     // Validate Razorpay signature
     const generatedSignature = crypto
@@ -103,7 +103,7 @@ export const verifyPayment = async (req, res) => {
       userId: bookingData.userId,
       branchUUID,
       amount: bookingData.amount,
-      paidAmount: isValid ? bookingData.amount : 0,
+      paidAmount: isValid ? bookingData.paidAmount : 0,
       txnId: razorpay_payment_id || null,
       status: isValid ? "success" : "failed",
     });
@@ -122,6 +122,9 @@ export const verifyPayment = async (req, res) => {
     booking.payments.push(paymentRecord.id);
     booking.isInfoCompleted = true;
     booking.isOnline = bookingData.isOnline === "yes";
+    if(booking.isOnline === false){
+      booking.bookingStatus = "confirmed";
+    }
     await booking.save(); // triggers isInfoCompleted pre-save hook
 
     // Get branch details for notifications

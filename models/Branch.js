@@ -6,7 +6,7 @@ import generateUniqueId from "../utils/uniqueIdGenerator.js";
 const branchSchema = new mongoose.Schema(
   {
     branchUUID: {
-      type: String,   
+      type: String,
       default: () => generateUniqueId("SBH"),
       unique: true,
       index: true,
@@ -18,7 +18,19 @@ const branchSchema = new mongoose.Schema(
     city: { type: String, required: true, trim: true },
     state: { type: String, required: true, trim: true },
     pin: { type: String, required: true, trim: true },
-    contact: { type: String, required: true, unique: true, trim: true },
+    contact: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+      validate: {
+        validator: function (v) {
+          return /^[6-9]\d{9}$/.test(v); // or your desired pattern
+        },
+        message: (props) => `${props.value} is not a valid mobile number!`,
+      },
+    },
+
     email: {
       type: String,
       required: true,
@@ -69,7 +81,15 @@ branchSchema.pre("save", async function (next) {
 // Clean up API responses
 branchSchema.set("toJSON", {
   transform: function (doc, ret) {
-    // ret.id = ret._id;
+    delete ret._id;
+    delete ret.__v;
+    delete ret.password;
+    return ret;
+  },
+});
+
+branchSchema.set("toObject", {
+  transform: function (doc, ret) {
     delete ret._id;
     delete ret.__v;
     delete ret.password;
