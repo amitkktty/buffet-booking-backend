@@ -241,7 +241,7 @@ export const getAllBooking = async (req, res) => {
 
   if (bookingStatus && !isLead) {
     filter.bookingStatus = bookingStatus;
-    isFilterApplied = true; 
+    isFilterApplied = true;
   }
 
   if (bookingMode && !isLead) {
@@ -409,12 +409,15 @@ export const getAllPendingBooking = async (req, res) => {
     const pendingBooking = await Booking.find(filter);
     const bookingPaymentData = await Promise.all(
       pendingBooking.map(async (booking) => {
-        const paymentHistories = await PaymentHistory.find({
+        const paymentHistory = await PaymentHistory.find({
           bookingId: booking.id,
-        });
+        })
+          .sort({ paymentDate: -1 }) // Sort by the most recent payment date
+          .limit(1); // Only get the latest one
+
         return {
           ...booking.toObject(),
-          paymentHistories,
+          paymentHistory: paymentHistory.length > 0 ? paymentHistory[0] : null, // Return the latest payment history or null if none
         };
       })
     );
@@ -587,7 +590,7 @@ export const bookingConfirmation = async (req, res) => {
       }
     } else if (bookingStatus === "rejected") {
       booking.bookingStatus = "rejected";
-      booking.remark = remark; 
+      booking.remark = remark;
       if (booking.bookingStatus === "confirmed") {
         if (booking.isOnline) {
           slot.totalOnlineBookings -= totalGuests;
@@ -736,7 +739,7 @@ export const bookingConfirmation = async (req, res) => {
         bookingStatus === "rejected"
           ? `Booking Rejected. Reason: ${remark}`
           : bookingStatus === "transfer requested"
-          ? `Booking Transferred to ${transferBranchId}. Reason: ${remark}`
+          ? `Booking Transfer Requested to ${transferBranchId}. Reason: ${remark}`
           : "Booking Confirmed",
       updatedBooking: {
         id: booking.id,
@@ -1112,7 +1115,9 @@ export const getBookingswithDueAmounts = async (req, res) => {
       },
       {
         $addFields: {
-          totalItems: { $ifNull: [{ $arrayElemAt: ["$metadata.total", 0] }, 0] },
+          totalItems: {
+            $ifNull: [{ $arrayElemAt: ["$metadata.total", 0] }, 0],
+          },
         },
       },
     ];
@@ -1139,5 +1144,3 @@ export const getBookingswithDueAmounts = async (req, res) => {
     });
   }
 };
-
- 
