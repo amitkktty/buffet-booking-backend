@@ -6,6 +6,15 @@ import Booking from "../models/userBooking.js";
 export const createSlot = async (req, res) => {
   try {
     const { branchUUID } = req.params;
+    const { role, id: requesterId } = req.user;
+
+    if (role === "branch" && requesterId !== branchUUID) {
+      return res.status(403).json({
+        status: "error",
+        message: "Access denied",
+      });
+    }
+
     const slots = req.body.slots || [req.body];
     const days = req.body.days || 90;
     const baseDate = req.body.startDate
@@ -216,9 +225,11 @@ export const updateSlot = async (req, res) => {
   try {
     const { slotUUID } = req.params;
     const updateData = { ...req.body };
+    const { role, id: requesterId } = req.user;
+
     delete updateData.slotUUID;
 
-      if (
+    if (
       "totalOnlineBookings" in updateData ||
       "totalOfflineBookings" in updateData
     ) {
@@ -257,6 +268,12 @@ export const updateSlot = async (req, res) => {
       return res.status(404).json({
         status: "error",
         message: "Slot not found",
+      });
+    }
+    if (role === "branch" && currentSlot.branchUUID !== requesterId) {
+      return res.status(404).json({
+        status: "error",
+        message: "Access denied",
       });
     }
 
@@ -439,6 +456,13 @@ export const bulkUpdateSlots = async (req, res) => {
   try {
     const { branchUUID } = req.params;
     const updateData = req.body;
+    const {role, id:requesterId} =req.body;
+    if (role === "branch" && requesterId !== branchUUID){
+      return res.status(402).json({
+        status:"error",
+        message:"Access Denied"
+      })
+    }
 
     console.log("Incoming updateData:", updateData);
 
@@ -541,7 +565,6 @@ export const bulkUpdateSlots = async (req, res) => {
   }
 };
 
-
 // Delete a slot by slotUUID
 export const deleteSlot = async (req, res) => {
   try {
@@ -581,7 +604,7 @@ export const deleteSlot = async (req, res) => {
   }
 };
 
-export const slotBasicDetailsByBranchId = async (req, res) => {
+export const getSlotBasicDetailsByBranchId = async (req, res) => {
   const { branchUUID } = req.params;
 
   try {
@@ -666,7 +689,13 @@ export const deleteAllSlotsByStartAndEndDate = async (req, res) => {
 export const updateAllSlotsByStartAndEndDate = async (req, res) => {
   try {
     const { branchUUID, slotTime, startDate, endDate, updateData } = req.body;
-
+    const { role, id: requesterId } = req.user;
+    if (role === "branch" && requesterId !== branchUUID) {
+      return res.status(404).json({
+        status: "error",
+        message: "Access denied",
+      });
+    }
     delete updateData.totalOnlineBookings;
     delete updateData.totalOfflineBookings;
 
@@ -724,7 +753,8 @@ export const updateAllSlotsByStartAndEndDate = async (req, res) => {
         continue;
       }
 
-      const totalBookings = slot.totalOnlineBookings + slot.totalOfflineBookings;
+      const totalBookings =
+        slot.totalOnlineBookings + slot.totalOfflineBookings;
 
       const availableTables =
         updateData.availableTables !== undefined
@@ -744,16 +774,14 @@ export const updateAllSlotsByStartAndEndDate = async (req, res) => {
         blockedSlots.push({
           slotUUID: slot.slotUUID,
           bookingUUIDs,
-          message: "Available tables cannot be less than current online bookings.",
+          message:
+            "Available tables cannot be less than current online bookings.",
         });
         continue;
       }
 
       // ❌ Validation 2: totalTables must not be < total bookings
-      if (
-        updateData.totalTables !== undefined &&
-        totalTables < totalBookings
-      ) {
+      if (updateData.totalTables !== undefined && totalTables < totalBookings) {
         blockedSlots.push({
           slotUUID: slot.slotUUID,
           bookingUUIDs,
@@ -769,8 +797,10 @@ export const updateAllSlotsByStartAndEndDate = async (req, res) => {
         updateData.totalOnlineBookings !== undefined ||
         updateData.totalOfflineBookings !== undefined
       ) {
-        const updatedOnline = updateData.totalOnlineBookings ?? slot.totalOnlineBookings;
-        const updatedOffline = updateData.totalOfflineBookings ?? slot.totalOfflineBookings;
+        const updatedOnline =
+          updateData.totalOnlineBookings ?? slot.totalOnlineBookings;
+        const updatedOffline =
+          updateData.totalOfflineBookings ?? slot.totalOfflineBookings;
         const totalUpdatedBookings = updatedOnline + updatedOffline;
         newIsActive = totalUpdatedBookings >= totalTables ? false : true;
       }
@@ -798,7 +828,7 @@ export const updateAllSlotsByStartAndEndDate = async (req, res) => {
     return res.status(500).json({ message: "Internal Server Error" });
   }
 };
-  
+
 // Generate Gap Slots
 export const generateGapSlots = async (req, res) => {
   try {
@@ -815,13 +845,17 @@ export const generateGapSlots = async (req, res) => {
     const branches = await Branch.find({ isActive: true });
 
     if (!branches.length) {
-      return res.status(404).json({ status: "error", message: "No active branches found." });
+      return res
+        .status(404)
+        .json({ status: "error", message: "No active branches found." });
     }
 
     let totalSlotsCreated = 0;
 
     for (const branch of branches) {
-      const allSlots = await Slot.find({ branchUUID: branch.branchUUID }).lean();
+      const allSlots = await Slot.find({
+        branchUUID: branch.branchUUID,
+      }).lean();
 
       const slotGroups = {};
 
@@ -837,11 +871,15 @@ export const generateGapSlots = async (req, res) => {
 
         // Get the latest slot date in this group
         const latestSlot = slots.reduce((latest, current) =>
-          new Date(current.slotDate) > new Date(latest.slotDate) ? current : latest
+          new Date(current.slotDate) > new Date(latest.slotDate)
+            ? current
+            : latest
         );
 
         // Existing date set for this slotTime
-        const existingDatesSet = new Set(slots.map((s) => formatDate(s.slotDate)));
+        const existingDatesSet = new Set(
+          slots.map((s) => formatDate(s.slotDate))
+        );
 
         let cursor = addDays(latestSlot.slotDate, 1);
         const newSlots = [];
@@ -883,4 +921,3 @@ export const generateGapSlots = async (req, res) => {
     });
   }
 };
-

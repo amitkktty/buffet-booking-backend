@@ -20,7 +20,7 @@ import otpRoutes from "./routes/otpVerificationRoutes.js";
 import "./scheduler/retryScheduler.js";
 import priceRoutes from "./routes/priceRoute.js";
 import testRoute from "./routes/testRoute.js"; 
-
+import ticketRoutes from "./routes/ticket.route.js"
 
 
 const __filename = fileURLToPath(import.meta.url);
@@ -38,6 +38,7 @@ const corsOptions = {
       "http://localhost:5173",
       "http://localhost:4173",
       "https://shantilal-dashboard.netlify.app",
+      "https://shantilal-dashboard-xi.vercel.app",
     ];
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
@@ -66,6 +67,7 @@ app.use("/api", dashboardRoute);
 app.use("/api/otp", otpRoutes);
 app.use("/api", priceRoutes);
 app.use("/api/test", testRoute );
+app.use("api/ticket", ticketRoutes);
 
 // Initialize Socket.IO
 initSocket(server);  
