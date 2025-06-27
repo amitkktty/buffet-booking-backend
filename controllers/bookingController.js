@@ -1006,9 +1006,13 @@ export const getBookingswithDueAmounts = async (req, res) => {
     } = req.query;
     const { role, id: requesterId } = req.user;
 
-    const pageNum = parseInt(page);
+    let pageNum = parseInt(page);
     const pageLimit = parseInt(limit);
-    const skip = (pageNum - 1) * pageLimit;
+    const isSearching = search?.trim();
+if (isSearching) {
+  pageNum = 1;
+}
+    
 
     // Match due amounts only
     const matchStage = { dueAmount: { $gt: 0 } };
@@ -1050,11 +1054,14 @@ export const getBookingswithDueAmounts = async (req, res) => {
         { "booking.userId": { $regex: search, $options: "i" } },
         { "booking.id": { $regex: search, $options: "i" } },
           ],
+        
         }
+       
       : {};
 
     // Full aggregation pipeline
     const pipeline = [
+      
       { $match: matchStage },
       {
         $lookup: {
@@ -1071,6 +1078,7 @@ export const getBookingswithDueAmounts = async (req, res) => {
           ...(bookingMatchStage ? bookingMatchStage.$match : {}),
           ...searchRegex,
         },
+      
       },
       {
         $lookup: {
@@ -1110,7 +1118,7 @@ export const getBookingswithDueAmounts = async (req, res) => {
       {
         $facet: {
           metadata: [{ $count: "total" }],
-          data: [{ $skip: skip }, { $limit: pageLimit }],
+          data: [{ $skip: (pageNum - 1) * pageLimit }, { $limit: pageLimit }],
         },
       },
       {
