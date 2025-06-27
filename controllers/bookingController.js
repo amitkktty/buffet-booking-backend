@@ -733,7 +733,7 @@ export const bookingConfirmation = async (req, res) => {
         bookingStatus === "rejected"
           ? `Booking Rejected. Reason: ${remark}`
           : bookingStatus === "transfer requested"
-          ? `Booking Transferred to ${transferBranchId}. Reason: ${remark}`
+          ? `Booking Transfer Requested to ${transferBranchId}. Reason: ${remark}`
           : "Booking Confirmed",
       updatedBooking: {
         id: booking.id,

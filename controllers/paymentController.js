@@ -127,8 +127,9 @@ export const verifyPayment = async (req, res) => {
 
     if (!onlySavePayment) {
       booking.isInfoCompleted = true;
-      booking.isOnline = bookingData.isOnline;
-      if (!bookingData.isOnline) {
+      // booking.isOnline = bookingData.isOnline;
+      console.log("bookingMode",booking.isOnline)
+      if (!booking.isOnline) {
         booking.bookingStatus = "confirmed";
 
         const slot = await Slot.findOne({
