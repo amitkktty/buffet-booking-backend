@@ -225,7 +225,7 @@ export const getAllBooking = async (req, res) => {
       {userId: {$regex: search, $options: "i" }},
     ];
     isFilterApplied = true;
-    pageNum = 1
+   
   }
 
   if (source && !isLead) {
@@ -1008,10 +1008,7 @@ export const getBookingswithDueAmounts = async (req, res) => {
 
     let pageNum = parseInt(page);
     const pageLimit = parseInt(limit);
-    const isSearching = search?.trim();
-if (isSearching) {
-  pageNum = 1;
-}
+    
     
 
     // Match due amounts only
