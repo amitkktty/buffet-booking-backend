@@ -404,7 +404,7 @@ export const getAllPendingBooking = async (req, res) => {
     bookingStatus: "pending",
     branchUUID,
   };
-  console.log("apicall");
+  
   try {
     const pendingBooking = await Booking.find(filter);
     const bookingPaymentData = await Promise.all(
@@ -773,7 +773,7 @@ export const createPayment = async (req, res) => {
     if (!userId || !branchUUID || !amount || !paidAmount) {
       return res.status(404).json({ message: "All fields are required" });
     }
-    const paymentDetails = new paymentHistory({
+    const paymentDetails = new PaymentHistory({
       userId,
       branchUUID,
       amount,
