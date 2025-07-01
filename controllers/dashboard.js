@@ -385,7 +385,7 @@ export const topSlots = async (req, res) => {
       },
     ]);
 
-    console.log("topTimeSlots1111111",topTimeSlots)
+   
 
     res.status(200).json({
       success: true,

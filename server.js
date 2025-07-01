@@ -38,6 +38,7 @@ const corsOptions = {
       "http://localhost:5173",
       "http://localhost:4173",
       "https://shantilal-dashboard.netlify.app",
+      "https://shantilal-dashboard-xi.vercel.app",
     ];
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);

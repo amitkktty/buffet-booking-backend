@@ -182,7 +182,7 @@ export const getAllBooking = async (req, res) => {
     isLead,
   } = req.query;
 
-  const pageNum = parseInt(page);
+  let pageNum = parseInt(page);
   const limitNum = parseInt(limit);
   const filter = {};
   let isFilterApplied = false;
@@ -221,8 +221,11 @@ export const getAllBooking = async (req, res) => {
       { name: { $regex: search, $options: "i" } },
       { phone: { $regex: search, $options: "i" } },
       { email: { $regex: search, $options: "i" } },
+      { id: { $regex: search, $options: "i" } },
+      { userId: { $regex: search, $options: "i" } },
     ];
     isFilterApplied = true;
+   
   }
 
   if (source && !isLead) {
@@ -401,17 +404,20 @@ export const getAllPendingBooking = async (req, res) => {
     bookingStatus: "pending",
     branchUUID,
   };
-  console.log("apicall");
+  
   try {
     const pendingBooking = await Booking.find(filter);
     const bookingPaymentData = await Promise.all(
       pendingBooking.map(async (booking) => {
-        const paymentHistories = await PaymentHistory.find({
+        const paymentHistory = await PaymentHistory.find({
           bookingId: booking.id,
-        });
+        })
+          .sort({ paymentDate: -1 }) // Sort by the most recent payment date
+          .limit(1); // Only get the latest one
+
         return {
           ...booking.toObject(),
-          paymentHistories,
+          paymentHistory: paymentHistory.length > 0 ? paymentHistory[0] : null, // Return the latest payment history or null if none
         };
       })
     );
@@ -733,7 +739,7 @@ export const bookingConfirmation = async (req, res) => {
         bookingStatus === "rejected"
           ? `Booking Rejected. Reason: ${remark}`
           : bookingStatus === "transfer requested"
-          ? `Booking Transferred to ${transferBranchId}. Reason: ${remark}`
+          ? `Booking Transfer Requested to ${transferBranchId}. Reason: ${remark}`
           : "Booking Confirmed",
       updatedBooking: {
         id: booking.id,
@@ -767,7 +773,7 @@ export const createPayment = async (req, res) => {
     if (!userId || !branchUUID || !amount || !paidAmount) {
       return res.status(404).json({ message: "All fields are required" });
     }
-    const paymentDetails = new paymentHistory({
+    const paymentDetails = new PaymentHistory({
       userId,
       branchUUID,
       amount,
@@ -825,96 +831,6 @@ export const createPayment = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ message: "Payment failed", error: error.message });
-  }
-};
-
-export const getAllPayment = async (req, res) => {
-  const {
-    page = 1,
-    limit = 10,
-    startDate,
-    endDate,
-    year,
-    userId,
-    bookingId,
-    branchUUID,
-  } = req.query;
-
-  const pageNum = parseInt(page);
-  const limitNum = parseInt(limit);
-  const filter = {};
-  let isFilterApplied = false;
-
-  if (startDate && endDate) {
-    const start = new Date(`${startDate} 00:00:00`);
-    const end = new Date(`${endDate} 23:59:59`);
-    filter.paymentDate = { $gte: start, $lte: end };
-    isFilterApplied = true;
-  }
-
-  if (year) {
-    const yearStart = new Date(`${year}-01-01 00:00:00`);
-    const yearEnd = new Date(`${year}-12-31 23:59:59`);
-    filter.paymentDate = { $gte: yearStart, $lte: yearEnd };
-    isFilterApplied = true;
-  }
-
-  if (userId) {
-    filter.userId = userId;
-    isFilterApplied = true;
-  }
-
-  if (bookingId) {
-    filter.bookingId = bookingId;
-    isFilterApplied = true;
-  }
-
-  if (branchUUID) {
-    filter.branchUUID = branchUUID;
-    isFilterApplied = true;
-  }
-
-  try {
-    const payments = await PaymentHistory.find(filter)
-      .sort({ paymentDate: -1 })
-      .skip((pageNum - 1) * limitNum)
-      .limit(limitNum)
-      .exec();
-
-    const totalPayments = await PaymentHistory.countDocuments(filter);
-
-    const minMax = await PaymentHistory.aggregate([
-      {
-        $group: {
-          _id: null,
-          minDate: { $min: "$paymentDate" },
-          maxDate: { $max: "$paymentDate" },
-        },
-      },
-    ]);
-
-    let minYear = null;
-    let maxYear = null;
-    if (minMax.length > 0) {
-      minYear = new Date(minMax[0].minDate).getFullYear();
-      maxYear = new Date(minMax[0].maxDate).getFullYear();
-    }
-
-    res.status(200).json({
-      message: "Payments fetched successfully",
-      data: payments,
-      totalPayments,
-      currentPage: pageNum,
-      totalPages: Math.ceil(totalPayments / limitNum),
-      isFilterApplied,
-      minYear,
-      maxYear,
-    });
-  } catch (error) {
-    res.status(500).json({
-      message: "Unable to fetch payments",
-      error: error.message,
-    });
   }
 };
 
@@ -992,27 +908,17 @@ export const addDuePaymentByBookingId = async (req, res) => {
 
 export const getBookingswithDueAmounts = async (req, res) => {
   try {
-    const {
-      phone,
-      userId,
-      branchUUID,
-      page = 1,
-      limit = 10,
-      search = "",
-    } = req.query;
+    const { branchUUID, page = 1, limit = 10, search = "" } = req.query;
     const { role, id: requesterId } = req.user;
 
-    const pageNum = parseInt(page);
+    let pageNum = parseInt(page);
     const pageLimit = parseInt(limit);
-    const skip = (pageNum - 1) * pageLimit;
-
+  
     // Match due amounts only
     const matchStage = { dueAmount: { $gt: 0 } };
 
     // Booking-based filters
     const bookingFilters = {};
-    if (userId) bookingFilters.userId = userId;
-    if (phone) bookingFilters.phone = phone;
 
     if (role === "admin") {
       if (branchUUID) bookingFilters.branchUUID = branchUUID;
@@ -1043,6 +949,7 @@ export const getBookingswithDueAmounts = async (req, res) => {
           $or: [
             { "booking.name": { $regex: search, $options: "i" } },
             { "booking.phone": { $regex: search, $options: "i" } },
+            { "booking.email": { $regex: search, $options: "i" } },
             { "booking.userId": { $regex: search, $options: "i" } },
             { "booking.id": { $regex: search, $options: "i" } },
           ],
@@ -1106,7 +1013,7 @@ export const getBookingswithDueAmounts = async (req, res) => {
       {
         $facet: {
           metadata: [{ $count: "total" }],
-          data: [{ $skip: skip }, { $limit: pageLimit }],
+          data: [{ $skip: (pageNum - 1) * pageLimit }, { $limit: pageLimit }],
         },
       },
       {
