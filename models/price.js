@@ -8,7 +8,7 @@ const priceSchema = new mongoose.Schema(
         },
         priceWeekend: {
             type: Number,
-            default: 499
+            default: 399
         },
         kids: {
             type: Number,
