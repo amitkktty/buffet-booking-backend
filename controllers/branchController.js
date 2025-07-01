@@ -5,12 +5,11 @@ import BranchSecret from "../models/BranchSecret.js";
 import fs from "fs";
 import path from "path";
 import price from "../models/price.js";
+import User from "../models/userRegister.js";
 
 // CREATE a new branch (super admin only)
 export const createBranch = async (req, res) => {
   try {
-    console.log("Full request body:", req.body);
-
     const {
       name,
       authorizedPerson,
@@ -28,8 +27,6 @@ export const createBranch = async (req, res) => {
       slots,
       days,
     } = req.body;
-    console.log("razorpayKey received:", razorpayKey);
-    console.log("razorpaySecret received:", razorpaySecret);
 
     let slotData = [];
     if (slots) {
@@ -53,6 +50,19 @@ export const createBranch = async (req, res) => {
           existingBranch.email === email
             ? "Branch with this email already exists"
             : "Branch with this contact number already exists",
+      });
+    }
+
+    const existingUser = await User.findOne({
+      $or: [{ email }, { phone: contact }],
+    });
+    if (existingUser) {
+      return res.status(400).json({
+        status: "error",
+        message:
+          existingUser.email === email
+            ? "Email already registered with another user"
+            : "Contact number already registered with another user",
       });
     }
 
@@ -461,7 +471,7 @@ export const uploadBranchPhoto = async (req, res) => {
     const branch = await Branch.findOne({
       branchUUID: req.params.branchUUID,
     });
-     if (!branch) return res.status(404).send("Branch not found");
+    if (!branch) return res.status(404).send("Branch not found");
 
     branch.displayPhoto = `/uploads/${req.file.filename}`;
     await branch.save();
