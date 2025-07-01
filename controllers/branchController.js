@@ -279,33 +279,11 @@ export const updateBranchAllDetails = async (req, res) => {
       "isActive",
     ];
 
-    for (const field of allowedFields) {
-      if (updates[field] === undefined || updates[field] === "") continue;
-
-      if (field === "isActive" && updates[field] === false) {
-        // Check if there are any upcoming slots with bookings
-        const today = new Date();
-        const hasBookings = await Slot.exists({
-          branchUUID,
-          slotDate: { $gte: today },
-          $or: [
-            { totalOnlineBookings: { $gt: 0 } },
-            { totalOfflineBookings: { $gt: 0 } },
-          ],
-        });
-
-        if (hasBookings) {
-          return res.status(400).json({
-            status: "error",
-            message:
-              "Cannot deactivate branch with existing bookings in upcoming slots.",
-          });
-        }
+      allowedFields.forEach((field) => {
+      if (updates[field] !== undefined && updates[field] !== "") {
+        branch[field] = updates[field];
       }
-
-      branch[field] = updates[field];
-    }
-
+    });
     await branch.save();
 
     // Update Razorpay secrets if provided
