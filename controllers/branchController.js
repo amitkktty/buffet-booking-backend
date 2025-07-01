@@ -43,26 +43,35 @@ export const createBranch = async (req, res) => {
     const existingBranch = await Branch.findOne({
       $or: [{ email }, { contact }],
     });
-    if (existingBranch) {
-      return res.status(400).json({
-        status: "error",
-        message:
-          existingBranch.email === email
-            ? "Branch with this email already exists"
-            : "Branch with this contact number already exists",
-      });
-    }
 
     const existingUser = await User.findOne({
       $or: [{ email }, { phone: contact }],
     });
-    if (existingUser) {
+
+    if (existingBranch || existingUser) {
+      let errors = [];
+
+      if (existingBranch) {
+        if (existingBranch.email === email) {
+          errors.push("Branch with this email already exists");
+        }
+        if (existingBranch.contact === contact) {
+          errors.push("Branch with this contact number already exists");
+        }
+      }
+
+      if (existingUser) {
+        if (existingUser.email === email) {
+          errors.push("Email already registered with a user");
+        }
+        if (existingUser.phone === contact) {
+          errors.push("Contact number already registered with a user");
+        }
+      }
+
       return res.status(400).json({
         status: "error",
-        message:
-          existingUser.email === email
-            ? "Email already registered with another user"
-            : "Contact number already registered with another user",
+        messages: errors,
       });
     }
 
