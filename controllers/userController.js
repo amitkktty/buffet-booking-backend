@@ -287,6 +287,9 @@ export const getAllUser = async (req, res) => {
     filter.$or = [
       { name: { $regex: search, $options: "i" } },
       { email: { $regex: search, $options: "i" } },
+      { phone: { $regex: search, $options: "i" } },
+
+
     ];
     isFilterApplied = true;
   }
