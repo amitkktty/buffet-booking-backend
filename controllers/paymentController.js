@@ -88,10 +88,11 @@ export const verifyPayment = async (req, res) => {
 
     const branchSecret = await BranchSecret.findOne({ branchUUID });
     if (!branchSecret) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Branch secret credentials not found" });
-    } 
+      return res.status(404).json({
+        success: false,
+        message: "Branch secret credentials not found",
+      });
+    }
 
     // Validate Razorpay signature
     const generatedSignature = crypto
@@ -110,7 +111,7 @@ export const verifyPayment = async (req, res) => {
       paidAmount: isValid ? bookingData.paidAmount : 0,
       txnId: razorpay_payment_id || null,
       status: isValid ? "success" : "failed",
-      isOnline: true,
+      isOnline: bookingData.isOnline, // ✅ respect what frontend sends
     });
 
     await paymentRecord.save();
@@ -128,8 +129,8 @@ export const verifyPayment = async (req, res) => {
     if (!onlySavePayment) {
       booking.isInfoCompleted = true;
       // booking.isOnline = bookingData.isOnline;
-      console.log("bookingMode",booking.isOnline)
-      console.log(booking)
+      console.log("bookingMode", booking.isOnline);
+      console.log(booking);
       if (!booking.isOnline) {
         booking.bookingStatus = "confirmed";
 
@@ -150,9 +151,13 @@ export const verifyPayment = async (req, res) => {
         if (!bookingData.isOnline && availableOffline >= totalGuests) {
           slot.totalOfflineBookings += totalGuests;
         }
-        
+
         await slot.save();
-        emitSlotUpdateByDate(booking.branchUUID, formatToYMD(booking.bookingDate), slot);
+        emitSlotUpdateByDate(
+          booking.branchUUID,
+          formatToYMD(booking.bookingDate),
+          slot
+        );
       }
     }
     await booking.save();
@@ -232,7 +237,9 @@ export const verifyPayment = async (req, res) => {
     };
 
     if (isValid && !onlySavePayment) {
-      if(booking.isOnline) notifyBranchSockets(booking.branchUUID, "bookingCreated", notification);
+      if (booking.isOnline) {
+        notifyBranchSockets(booking.branchUUID, "bookingCreated", notification);
+      }
       notifyAllAdmins("notificationAdmin", notification);
     }
 
