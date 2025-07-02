@@ -786,7 +786,7 @@ export const createPayment = async (req, res) => {
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
-
+await paymentDetails.save();
     // Always push payment ID to booking
     booking.payments.push(paymentDetails.id);
 
