@@ -111,7 +111,7 @@ export const verifyPayment = async (req, res) => {
       paidAmount: isValid ? bookingData.paidAmount : 0,
       txnId: razorpay_payment_id || null,
       status: isValid ? "success" : "failed",
-      isOnline: bookingData.isOnline, // ✅ respect what frontend sends
+      isOnline: true,
     });
 
     await paymentRecord.save();
