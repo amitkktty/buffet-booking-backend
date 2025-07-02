@@ -1,5 +1,4 @@
 import { v4 as uuidv4 } from "uuid";
-
 import PaymentHistory from "../models/paymentHistory.js";
 import Booking from "../models/userBooking.js";
 import User from "../models/userRegister.js";
@@ -51,6 +50,15 @@ export const partialBooking = async (req, res) => {
         message: "User already exists. Partial booking created.",
         user,
         booking,
+      });
+    }
+
+
+     const checkBranch = await Branch.findOne({ phone });
+    if (checkBranch) {
+      return res.status(400).json({
+        message:
+          "This phone number is already registered with a branch. User cannot use the same number.",
       });
     }
 
@@ -714,7 +722,6 @@ export const bookingConfirmation = async (req, res) => {
     }
 
     // Bhanwi SMS and Mail ends
-
     const notification = {
       message: `Booking ${booking.id} has been updated.`,
       data: booking,
@@ -724,7 +731,6 @@ export const bookingConfirmation = async (req, res) => {
       message: `Booking ${booking.id} has been ${booking.bookingStatus}.`,
       data: booking.id,
     };
-
     notifyUserSockets(booking.userId, "bookingUpdated", notification);
 
     if (bookingStatus === "transfer requested") {
@@ -786,7 +792,7 @@ export const createPayment = async (req, res) => {
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
-
+await paymentDetails.save();
     // Always push payment ID to booking
     booking.payments.push(paymentDetails.id);
 
@@ -846,7 +852,6 @@ export const addDuePaymentByBookingId = async (req, res) => {
         message: "Booking ID and paidAmount are required",
       });
     }
-
     // Get the most recent payment by bookingId
     const latestPayment = await PaymentHistory.findOne({ bookingId }).sort({
       paymentDate: -1,

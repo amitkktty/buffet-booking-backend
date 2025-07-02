@@ -8,7 +8,7 @@ export const createSlot = async (req, res) => {
     const { branchUUID } = req.params;
     const { role, id: requesterId } = req.user;
 
-    if (role === "branch" && requesterId !== branchUUID) {
+    if (role === "branch" && (requesterId).toLowerCase() !== (branchUUID).toLowerCase()) {
       return res.status(403).json({
         status: "error",
         message: "Access denied",

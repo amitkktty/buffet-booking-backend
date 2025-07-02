@@ -56,7 +56,7 @@ paymentHistorySchema.pre("save", function (next) {
   if (!this.isOnline) {
     // For offline payments
     this.status = "success";
-    this.dueAmount = total - paid;
+    this.dueAmount = (total - paid).toFixed(2);
   } else {
     // For online payments
     if (this.status === "success") {
