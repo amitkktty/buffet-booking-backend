@@ -5,12 +5,11 @@ import BranchSecret from "../models/BranchSecret.js";
 import fs from "fs";
 import path from "path";
 import price from "../models/price.js";
+import User from "../models/userRegister.js";
 
 // CREATE a new branch (super admin only)
 export const createBranch = async (req, res) => {
   try {
-    console.log("Full request body:", req.body);
-
     const {
       name,
       authorizedPerson,
@@ -28,8 +27,6 @@ export const createBranch = async (req, res) => {
       slots,
       days,
     } = req.body;
-    console.log("razorpayKey received:", razorpayKey);
-    console.log("razorpaySecret received:", razorpaySecret);
 
     let slotData = [];
     if (slots) {
@@ -46,13 +43,35 @@ export const createBranch = async (req, res) => {
     const existingBranch = await Branch.findOne({
       $or: [{ email }, { contact }],
     });
-    if (existingBranch) {
+
+    const existingUser = await User.findOne({
+      $or: [{ email }, { phone: contact }],
+    });
+
+    if (existingBranch || existingUser) {
+      let errors = [];
+
+      if (existingBranch) {
+        if (existingBranch.email === email) {
+          errors.push("Branch with this email already exists");
+        }
+        if (existingBranch.contact === contact) {
+          errors.push("Branch with this contact number already exists");
+        }
+      }
+
+      if (existingUser) {
+        if (existingUser.email === email) {
+          errors.push("Email already registered with a user");
+        }
+        if (existingUser.phone === contact) {
+          errors.push("Contact number already registered with a user");
+        }
+      }
+
       return res.status(400).json({
         status: "error",
-        message:
-          existingBranch.email === email
-            ? "Branch with this email already exists"
-            : "Branch with this contact number already exists",
+        messages: errors,
       });
     }
 
@@ -260,12 +279,11 @@ export const updateBranchAllDetails = async (req, res) => {
       "isActive",
     ];
 
-    allowedFields.forEach((field) => {
+      allowedFields.forEach((field) => {
       if (updates[field] !== undefined && updates[field] !== "") {
         branch[field] = updates[field];
       }
     });
-
     await branch.save();
 
     // Update Razorpay secrets if provided
@@ -461,7 +479,7 @@ export const uploadBranchPhoto = async (req, res) => {
     const branch = await Branch.findOne({
       branchUUID: req.params.branchUUID,
     });
-     if (!branch) return res.status(404).send("Branch not found");
+    if (!branch) return res.status(404).send("Branch not found");
 
     branch.displayPhoto = `/uploads/${req.file.filename}`;
     await branch.save();

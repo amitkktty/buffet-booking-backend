@@ -232,7 +232,7 @@ export const verifyPayment = async (req, res) => {
     };
 
     if (isValid && !onlySavePayment) {
-      notifyBranchSockets(booking.branchUUID, "bookingCreated", notification);
+      if(booking.isOnline) notifyBranchSockets(booking.branchUUID, "bookingCreated", notification);
       notifyAllAdmins("notificationAdmin", notification);
     }
 
