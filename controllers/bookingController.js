@@ -27,7 +27,7 @@ export const partialBooking = async (req, res) => {
 
   try {
     let user = await User.findOne({ phone });
-    let branch = !user ? await Branch.findOne({ phone }) : null;
+    let branch = !user ? await Branch.findOne({ contact:phone }) : null;
     if (branch) {
       return res.status(400).json({
         message:
@@ -50,15 +50,6 @@ export const partialBooking = async (req, res) => {
         message: "User already exists. Partial booking created.",
         user,
         booking,
-      });
-    }
-
-
-     const checkBranch = await Branch.findOne({ phone });
-    if (checkBranch) {
-      return res.status(400).json({
-        message:
-          "This phone number is already registered with a branch. User cannot use the same number.",
       });
     }
 
