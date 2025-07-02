@@ -20,6 +20,13 @@ import {
   notifyUserSockets,
 } from "../middleware/sockets.js";
 import { formatToYMD } from "../utils/formatToYMD.js";
+import path from 'path';
+import ejs from 'ejs';
+import { fileURLToPath } from 'url';
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+
 
 // partial booking
 export const partialBooking = async (req, res) => {
@@ -27,7 +34,7 @@ export const partialBooking = async (req, res) => {
 
   try {
     let user = await User.findOne({ phone });
-    let branch = !user ? await Branch.findOne({ contact:phone }) : null;
+    let branch = !user ? await Branch.findOne({ contact: phone }) : null;
     if (branch) {
       return res.status(400).json({
         message:
@@ -224,7 +231,6 @@ export const getAllBooking = async (req, res) => {
       { userId: { $regex: search, $options: "i" } },
     ];
     isFilterApplied = true;
-   
   }
 
   if (source && !isLead) {
@@ -403,7 +409,7 @@ export const getAllPendingBooking = async (req, res) => {
     bookingStatus: "pending",
     branchUUID,
   };
-  
+
   try {
     const pendingBooking = await Booking.find(filter);
     const bookingPaymentData = await Promise.all(
@@ -687,28 +693,57 @@ export const bookingConfirmation = async (req, res) => {
       );
     }
 
+    // if (booking.email) {
+    //   try {
+    //     const emailContent = emailTemplates.bookingConfirmation(
+    //       booking.name,
+    //       booking.id,
+    //       branch.name,
+    //       new Date(booking.bookingDate).toLocaleDateString(),
+    //       formattedTimeSlot
+    //     );
+    //     await sendMail(
+    //       booking.email,
+    //       emailContent.subject,
+    //       emailContent.text,
+    //       emailContent.html,
+    //       true
+    //     );
+    //     console.log(`Email sent successfully to ${booking.email}`);
+    //   } catch (emailError) {
+    //     console.error(
+    //       `Failed to send email to ${booking.email}:`,
+    //       emailError.message
+    //     );
+    //   }
+    // }
+
     if (booking.email) {
       try {
-        const emailContent = emailTemplates.bookingConfirmation(
-          booking.name,
-          booking.id,
-          branch.name,
-          new Date(booking.bookingDate).toLocaleDateString(),
-          formattedTimeSlot
-        );
+        const templatePath = path.join(__dirname, "../views/emails/bookingConfirmation.ejs");
+
+
+        const htmlContent = await ejs.renderFile(templatePath, {
+          sitename: "Shantilal’s Foods",
+          fullLogo: "https://booking.shantilalsfoods.com/logo.png", // Replace if different
+          name: booking.name,
+          bookingId: booking.id,
+          branchName: branch.name,
+          bookingDate: new Date(booking.bookingDate).toLocaleDateString(),
+          timeSlot: convertTimeRangeTo12Hour(booking.timeSlot),
+        });
+
         await sendMail(
           booking.email,
-          emailContent.subject,
-          emailContent.text,
-          emailContent.html,
-          true
+          `Booking Confirmation - ${booking.id}`,
+          `Hi ${booking.name}, your booking is confirmed.`,
+          htmlContent,
+          true // Log this in your EmailLog
         );
-        console.log(`Email sent successfully to ${booking.email}`);
+
+        console.log(`Booking confirmation email sent to ${booking.email}`);
       } catch (emailError) {
-        console.error(
-          `Failed to send email to ${booking.email}:`,
-          emailError.message
-        );
+        console.error(`Failed to send booking email:`, emailError.message);
       }
     }
 
@@ -783,7 +818,7 @@ export const createPayment = async (req, res) => {
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
-await paymentDetails.save();
+    await paymentDetails.save();
     // Always push payment ID to booking
     booking.payments.push(paymentDetails.id);
 
@@ -909,7 +944,7 @@ export const getBookingswithDueAmounts = async (req, res) => {
 
     let pageNum = parseInt(page);
     const pageLimit = parseInt(limit);
-  
+
     // Match due amounts only
     const matchStage = { dueAmount: { $gt: 0 } };
 
