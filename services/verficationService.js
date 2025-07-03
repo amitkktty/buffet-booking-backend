@@ -7,6 +7,11 @@ import { generateOtp } from "../utils/otpGenerator.js";
 import { sendSMS } from "../utils/smsService.js";
 import { smsTemplates } from "../utils/smsTemplates.js";
 import jwt from "jsonwebtoken";
+import path from "path";
+import ejs from "ejs";
+import { fileURLToPath } from "url";
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const setCookies = (res, token) => {
   const isProduction = process.env.NODE_ENV === "production";
@@ -192,42 +197,69 @@ export const sendResetPasswordCode = async (phone) => {
   if (!user && !branch) throw new Error("User or Branch not found");
 
   const code = generateOtp();
-try {
-  // 1. Send SMS
-  await sendSMS(phone, smsTemplates.otpVerification(code));
-} catch (err) {
-  console.error("SMS sending failed:", err);
-  throw new Error("Failed to send SMS: " + err.message);
-}
-
-// 2. Try email (optional)
-let emailSent = false;
-const email = user?.email || branch?.email;
-if (email) {
   try {
-    const emailContent = emailTemplates.otp(user?.name || branch?.name, code);
-    await sendMail(email, emailContent.subject, emailContent.text, emailContent.html);
-    emailSent = true;
+    // 1. Send SMS
+    await sendSMS(phone, smsTemplates.otpVerification(code));
   } catch (err) {
-    console.error("Email sending failed:", err);
+    console.error("SMS sending failed:", err);
+    throw new Error("Failed to send SMS: " + err.message);
   }
-}
 
-// 3. Save verification code to user or branch
-if (user) {
-  user.verificationCode = code;
-  user.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
-  await user.save();
-} else if (branch) {
-  branch.verificationCode = code;
-  branch.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
-  await branch.save();
-}
+  // 2. Try email (optional)
+  // let emailSent = false;
+  // const email = user?.email || branch?.email;
+  // if (email) {
+  //   try {
+  //     const emailContent = emailTemplates.otp(user?.name || branch?.name, code);
+  //     await sendMail(email, emailContent.subject, emailContent.text, emailContent.html);
+  //     emailSent = true;
+  //   } catch (err) {
+  //     console.error("Email sending failed:", err);
+  //   }
+  // }
 
-// 4. Now return the response
-return code;
+  // 2. Send Email (if exists)
+  let emailSent = false;
+  const email = user?.email || branch?.email;
+  const name = user?.name || branch?.name;
+
+  if (email) {
+    try {
+      const templatePath = path.join(
+        __dirname,
+        "../views/emails/otpVerification.ejs"
+      );
+
+      const htmlContent = await ejs.renderFile(templatePath, {
+        name,
+        otp: code,
+      });
+
+      const subject = `Your OTP for Shantilal’s Foods`;
+      const text = `Hi ${name}, your OTP is ${code}. It is valid for 10 minutes.`;
+
+      await sendMail(email, subject, text, htmlContent, true);
+      emailSent = true;
+      console.log(`📩 OTP email sent to ${email}`);
+    } catch (err) {
+      console.error("Email sending failed:", err);
+    }
+  }
+
+  // 3. Save verification code to user or branch
+  if (user) {
+    user.verificationCode = code;
+    user.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
+    await user.save();
+  } else if (branch) {
+    branch.verificationCode = code;
+    branch.verificationCodeExpire = Date.now() + 10 * 60 * 1000;
+    await branch.save();
+  }
+
+  // 4. Now return the response
+  return code;
 };
-
 
 export const verifyResetCodeAndSetPassword = async ({
   phone,
