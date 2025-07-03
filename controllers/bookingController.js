@@ -923,9 +923,14 @@ export const createPayment = async (req, res) => {
         slot
       );
     }
+   
+    // ✅ Email logic goes here  
 
-    // ✅ Email logic goes here
     if (booking.email) {
+      console.log("📧 booking.email inside payment:", booking.email);
+      console.log("⏰ booking.timeSlot:", booking.timeSlot);
+      console.log("📅 bookingDate:", booking.bookingDate);
+      console.log("🧾 booking.branchUUID:", booking.branchUUID);
       try {
         const branch = await Branch.findOne({ branchUUID: booking.branchUUID });
         if (!branch) throw new Error("Branch not found");
@@ -954,10 +959,7 @@ export const createPayment = async (req, res) => {
         await sendMail(booking.email, subject, text, htmlContent, true);
         console.log(`Booking confirmation email sent to ${booking.email}`);
       } catch (err) {
-        console.error(
-          "Failed to send booking confirmation email:",
-          err.message
-        );
+        console.error("Failed to send booking confirmation email:", err);
       }
     }
 
