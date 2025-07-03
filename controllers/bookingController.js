@@ -923,25 +923,56 @@ export const createPayment = async (req, res) => {
         slot
       );
     }
-   
-    // ✅ Email logic goes here  
+
+    // ✅ Email logic goes here
+
+    // if (booking.email) {
+    //   console.log("📧 booking.email inside payment:", booking.email);
+    //   console.log("⏰ booking.timeSlot:", booking.timeSlot);
+    //   console.log("📅 bookingDate:", booking.bookingDate);
+    //   console.log("🧾 booking.branchUUID:", booking.branchUUID);
+    //   try {
+    //     const branch = await Branch.findOne({ branchUUID: booking.branchUUID });
+    //     if (!branch) throw new Error("Branch not found");
+
+    //     const templatePath = path.join(__dirname, "../views/emails");
+    //     const templateFile = "bookingConfirmation.ejs";
+    //     const subject = `Booking Confirmation - ${booking.id}`;
+    //     const text = `Hi ${booking.name}, your booking is confirmed.`;
+    //     const formattedTimeSlot = convertTimeRangeTo12Hour(booking.timeSlot);
+
+    //     const emailData = {
+    //       sitename: "Shantilal’s Foods",
+    //       fullLogo: "https://booking.shantilalsfoods.com/logo.png",
+    //       name: booking.name,
+    //       bookingId: booking.id,
+    //       branchName: branch.name,
+    //       bookingDate: new Date(booking.bookingDate).toLocaleDateString(),
+    //       timeSlot: formattedTimeSlot,
+    //     };
+
+    //     const htmlContent = await ejs.renderFile(
+    //       path.join(templatePath, templateFile),
+    //       emailData
+    //     );
+
+    //     await sendMail(booking.email, subject, text, htmlContent, true);
+    //     console.log(`Booking confirmation email sent to ${booking.email}`);
+    //   } catch (err) {
+    //     console.error("Failed to send booking confirmation email:", err);
+    //   }
+    // }
 
     if (booking.email) {
-      console.log("📧 booking.email inside payment:", booking.email);
-      console.log("⏰ booking.timeSlot:", booking.timeSlot);
-      console.log("📅 bookingDate:", booking.bookingDate);
-      console.log("🧾 booking.branchUUID:", booking.branchUUID);
       try {
         const branch = await Branch.findOne({ branchUUID: booking.branchUUID });
         if (!branch) throw new Error("Branch not found");
 
         const templatePath = path.join(__dirname, "../views/emails");
-        const templateFile = "bookingConfirmation.ejs";
-        const subject = `Booking Confirmation - ${booking.id}`;
-        const text = `Hi ${booking.name}, your booking is confirmed.`;
         const formattedTimeSlot = convertTimeRangeTo12Hour(booking.timeSlot);
+        const dueAmount = amount - paidAmount;
 
-        const emailData = {
+        const commonEmailData = {
           sitename: "Shantilal’s Foods",
           fullLogo: "https://booking.shantilalsfoods.com/logo.png",
           name: booking.name,
@@ -949,17 +980,60 @@ export const createPayment = async (req, res) => {
           branchName: branch.name,
           bookingDate: new Date(booking.bookingDate).toLocaleDateString(),
           timeSlot: formattedTimeSlot,
+          amount,
+          paidAmount,
+          dueAmount,
+          txnId: null, // since it's offline
         };
 
-        const htmlContent = await ejs.renderFile(
-          path.join(templatePath, templateFile),
-          emailData
-        );
+        // Case 1: Fresh offline booking being confirmed now
+        if (!onlySavePayment) {
+          // 1️⃣ Send booking confirmation email
+          const bookingHtml = await ejs.renderFile(
+            path.join(templatePath, "bookingConfirmation.ejs"),
+            commonEmailData
+          );
+          await sendMail(
+            booking.email,
+            `Booking Confirmation - ${booking.id}`,
+            `Hi ${booking.name}, your booking is confirmed.`,
+            bookingHtml,
+            true
+          );
+          console.log(`📩 Booking confirmation email sent to ${booking.email}`);
 
-        await sendMail(booking.email, subject, text, htmlContent, true);
-        console.log(`Booking confirmation email sent to ${booking.email}`);
+          // 2️⃣ Send payment confirmation email
+          const paymentHtml = await ejs.renderFile(
+            path.join(templatePath, "paymentConfirmation.ejs"),
+            commonEmailData
+          );
+          await sendMail(
+            booking.email,
+            `Payment Confirmation - ${booking.id}`,
+            `Hi ${booking.name}, your payment has been received.`,
+            paymentHtml,
+            true
+          );
+          console.log(`💰 Payment confirmation email sent to ${booking.email}`);
+        } else {
+          // Case 2: Due payment being made now
+          const paymentHtml = await ejs.renderFile(
+            path.join(templatePath, "paymentConfirmation.ejs"),
+            commonEmailData
+          );
+          await sendMail(
+            booking.email,
+            `Payment Confirmation - ${booking.id}`,
+            `Hi ${booking.name}, your payment has been received.`,
+            paymentHtml,
+            true
+          );
+          console.log(
+            `💰 Payment confirmation email sent (due clearance) to ${booking.email}`
+          );
+        }
       } catch (err) {
-        console.error("Failed to send booking confirmation email:", err);
+        console.error("📧 Failed to send email:", err.message);
       }
     }
 
@@ -1057,10 +1131,10 @@ export const getBookingswithDueAmounts = async (req, res) => {
 
     const dataStages = [];
 
-if (pageLimit > 0) {
-  dataStages.push({ $skip: (pageNum - 1) * pageLimit });
-  dataStages.push({ $limit: pageLimit });
-}
+    if (pageLimit > 0) {
+      dataStages.push({ $skip: (pageNum - 1) * pageLimit });
+      dataStages.push({ $limit: pageLimit });
+    }
 
     // Match due amounts only
     const matchStage = { dueAmount: { $gt: 0 } };
