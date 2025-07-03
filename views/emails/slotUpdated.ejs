@@ -90,13 +90,18 @@
       color: #fff !important;
       text-decoration: none !important;
     }
+.image {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+}
   </style>
 </head>
 
 <body>
   <div class="email-container">
     <div class="header">
-      <img src="https://shantilal-dashboard.netlify.app/shantilal-white-logo.png" style="width: 80%; filter: brightness(0) invert(1);" alt="<%= sitename %> Logo" />
+      <img src="https://shantilal-dashboard.netlify.app/shantilal-white-logo.png" class='image' alt="<%= sitename %> Logo" />
     </div>
     <div class="content">
       <h2>Hello <%= name %>,</h2>
