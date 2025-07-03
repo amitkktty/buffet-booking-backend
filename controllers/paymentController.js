@@ -167,14 +167,7 @@ export const verifyPayment = async (req, res) => {
     }
     await booking.save();
 
-    // ✅ STOP HERE if onlySavePayment is true
-    if (onlySavePayment) {
-      return res.status(200).json({
-        success: true,
-        message: "Payment Successfully",
-        booking,
-      });
-    }
+  
 
     // ==== CONTINUE for full processing ====
 
@@ -298,6 +291,15 @@ export const verifyPayment = async (req, res) => {
       }
     }
 
+      // ✅ STOP HERE if onlySavePayment is true
+    if (onlySavePayment) {
+      return res.status(200).json({
+        success: true,
+        message: "Payment Successfully",
+        booking,
+      });
+    }
+    
     // Notify via sockets
     const notification = {
       message: `Booking ${booking.id} has been created.`,
