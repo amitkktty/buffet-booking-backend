@@ -167,8 +167,6 @@ export const verifyPayment = async (req, res) => {
     }
     await booking.save();
 
-  
-
     // ==== CONTINUE for full processing ====
 
     const branch = await Branch.findOne({ branchUUID });
@@ -183,7 +181,7 @@ export const verifyPayment = async (req, res) => {
         const smsMessage = smsTemplates.bookingConfirmation(
           branch.name,
           booking.adult + (booking.child || 0),
-          new Date(booking.bookingDate).toLocaleDateString(),
+          new Date(booking.bookingDate).toLocaleDateString("en-GB"),
           formattedTimeSlot,
           branch.contact
         );
@@ -227,7 +225,6 @@ export const verifyPayment = async (req, res) => {
 
     if (isValid && booking.email) {
       try {
-        
         const templatePath = path.join(
           __dirname,
           "../views/emails/paymentConfirmation.ejs"
@@ -242,7 +239,7 @@ export const verifyPayment = async (req, res) => {
           name: booking.name,
           bookingId: booking.id,
           branchName: branch.name,
-          bookingDate: new Date(booking.bookingDate).toLocaleDateString(),
+          bookingDate: new Date(booking.bookingDate).toLocaleDateString("en-GB"),
           timeSlot: formattedTimeSlot,
           amount: bookingData.amount,
           paidAmount: bookingData.paidAmount,
@@ -291,7 +288,7 @@ export const verifyPayment = async (req, res) => {
       }
     }
 
-      // ✅ STOP HERE if onlySavePayment is true
+    // ✅ STOP HERE if onlySavePayment is true
     if (onlySavePayment) {
       return res.status(200).json({
         success: true,
@@ -299,7 +296,7 @@ export const verifyPayment = async (req, res) => {
         booking,
       });
     }
-    
+
     // Notify via sockets
     const notification = {
       message: `Booking ${booking.id} has been created.`,

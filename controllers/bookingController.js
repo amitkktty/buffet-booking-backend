@@ -683,7 +683,7 @@ export const bookingConfirmation = async (req, res) => {
       const smsMessage = smsTemplates.bookingConfirmation(
         branch.name,
         booking.adult + (booking.child || 0),
-        new Date(booking.bookingDate).toLocaleDateString(),
+        new Date(booking.bookingDate).toLocaleDateString("en-GB"),
         formattedTimeSlot,
         branch.contact
       );
@@ -768,7 +768,9 @@ export const bookingConfirmation = async (req, res) => {
           name: booking.name,
           bookingId: booking.id,
           branchName: branch.name,
-          bookingDate: new Date(booking.bookingDate).toLocaleDateString(),
+          bookingDate: new Date(booking.bookingDate).toLocaleDateString(
+            "en-GB"
+          ),
           timeSlot: formattedTimeSlot,
         };
 
@@ -924,6 +926,36 @@ export const createPayment = async (req, res) => {
       );
     }
 
+    if (!onlySavePayment) {
+      try {
+        const branch = await Branch.findOne({ branchUUID: booking.branchUUID });
+        if (!branch) throw new Error("Branch not found");
+
+        const formattedTimeSlot = convertTimeRangeTo12Hour(booking.timeSlot);
+        const totalGuests = booking.adult + (booking.child || 0);
+
+        const smsMessage = smsTemplates.bookingConfirmation(
+          branch.name,
+          totalGuests,
+          new Date(booking.bookingDate).toLocaleDateString("en-GB"),
+          formattedTimeSlot,
+          branch.contact
+        );
+
+        const smsResult = await sendSMS(booking.phone, smsMessage, true);
+        if (!smsResult) {
+          console.error(` SMS sending failed for booking ${booking.id}`);
+        } else {
+          console.log(` SMS sent to ${booking.phone}`);
+        }
+      } catch (smsError) {
+        console.error(
+          ` Error sending SMS for booking ${booking.id}:`,
+          smsError.message
+        );
+      }
+    }
+
     // ✅ Email logic goes here
 
     // if (booking.email) {
@@ -978,7 +1010,9 @@ export const createPayment = async (req, res) => {
           name: booking.name,
           bookingId: booking.id,
           branchName: branch.name,
-          bookingDate: new Date(booking.bookingDate).toLocaleDateString(),
+          bookingDate: new Date(booking.bookingDate).toLocaleDateString(
+            "en-GB"
+          ),
           timeSlot: formattedTimeSlot,
           amount,
           paidAmount,
