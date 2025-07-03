@@ -229,6 +229,7 @@ export const getAllBooking = async (req, res) => {
       { userId: { $regex: search, $options: "i" } },
     ];
     isFilterApplied = true;
+    pageNum = 1;
   }
 
   if (source && !isLead) {
@@ -276,7 +277,7 @@ export const getAllBooking = async (req, res) => {
 
     // ✅ Return only unique phone leads if isLead + isUniqueLead are true
     if (isLead && isUniqueLead) {
-      const uniqueLeads = await Booking.aggregate([
+      const pipeline = [
         { $match: filter },
         { $sort: { [sortKey]: -1 } },
         {
@@ -286,9 +287,15 @@ export const getAllBooking = async (req, res) => {
           },
         },
         { $replaceRoot: { newRoot: "$doc" } },
-        { $skip: (pageNum - 1) * limitNum },
-        { $limit: limitNum },
-      ]);
+      ];
+
+      // ✅ Conditionally apply pagination
+      if (limitNum > 0) {
+        pipeline.push({ $skip: (pageNum - 1) * limitNum });
+        pipeline.push({ $limit: limitNum });
+      }
+
+      const uniqueLeads = await Booking.aggregate(pipeline);
 
       const totalCount = await Booking.aggregate([
         { $match: filter },
@@ -314,11 +321,13 @@ export const getAllBooking = async (req, res) => {
     }
 
     // 👇 Original logic (no changes)
-    const bookings = await Booking.find(filter)
-      .sort({ [sortKey]: -1 })
-      .skip((pageNum - 1) * limitNum)
-      .limit(limitNum)
-      .exec();
+    let query = Booking.find(filter).sort({ [sortKey]: -1 });
+
+    if (limitNum > 0) {
+      query = query.skip((pageNum - 1) * limitNum).limit(limitNum);
+    }
+
+    const bookings = await query.exec();
 
     const bookingPaymentData = await Promise.all(
       bookings.map(async (booking) => {
@@ -354,7 +363,7 @@ export const getAllBooking = async (req, res) => {
       data: bookingPaymentData,
       totalBookings,
       currentPage: pageNum,
-      totalPages: Math.ceil(totalBookings / limitNum),
+      totalPages: limitNum > 0 ? Math.ceil(totalBookings / limitNum) : 1,
       isFilterApplied,
       minYear,
       maxYear,
