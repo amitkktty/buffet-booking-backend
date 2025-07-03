@@ -1053,6 +1053,13 @@ export const getBookingswithDueAmounts = async (req, res) => {
     let pageNum = parseInt(page);
     const pageLimit = parseInt(limit);
 
+    const dataStages = [];
+
+if (pageLimit > 0) {
+  dataStages.push({ $skip: (pageNum - 1) * pageLimit });
+  dataStages.push({ $limit: pageLimit });
+}
+
     // Match due amounts only
     const matchStage = { dueAmount: { $gt: 0 } };
 
@@ -1152,7 +1159,7 @@ export const getBookingswithDueAmounts = async (req, res) => {
       {
         $facet: {
           metadata: [{ $count: "total" }],
-          data: [{ $skip: (pageNum - 1) * pageLimit }, { $limit: pageLimit }],
+          data: dataStages,
         },
       },
       {
