@@ -20,13 +20,11 @@ import {
   notifyUserSockets,
 } from "../middleware/sockets.js";
 import { formatToYMD } from "../utils/formatToYMD.js";
-import path from 'path';
-import ejs from 'ejs';
-import { fileURLToPath } from 'url';
+import path from "path";
+import ejs from "ejs";
+import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-
 
 // partial booking
 export const partialBooking = async (req, res) => {
@@ -564,6 +562,9 @@ export const bookingConfirmation = async (req, res) => {
       });
     }
 
+    const isSlotOnlyChange =
+      transferSlotId && !transferBranchId && bookingStatus === "confirmed";
+
     if (bookingStatus === "transfer requested") {
       if (transferBranchId) {
         booking.transferBranchId = booking.branchUUID;
@@ -718,32 +719,89 @@ export const bookingConfirmation = async (req, res) => {
     //   }
     // }
 
+    // if (booking.email) {
+    //   try {
+    //     const templatePath = path.join(__dirname, "../views/emails/bookingConfirmation.ejs");
+
+    //     const htmlContent = await ejs.renderFile(templatePath, {
+    //       sitename: "Shantilal’s Foods",
+    //       fullLogo: "https://booking.shantilalsfoods.com/logo.png", // Replace if different
+    //       name: booking.name,
+    //       bookingId: booking.id,
+    //       branchName: branch.name,
+    //       bookingDate: new Date(booking.bookingDate).toLocaleDateString(),
+    //       timeSlot: convertTimeRangeTo12Hour(booking.timeSlot),
+    //     });
+
+    //     await sendMail(
+    //       booking.email,
+    //       `Booking Confirmation - ${booking.id}`,
+    //       `Hi ${booking.name}, your booking is confirmed.`,
+    //       htmlContent,
+    //       true // Log this in your EmailLog
+    //     );
+
+    //     console.log(`Booking confirmation email sent to ${booking.email}`);
+    //   } catch (emailError) {
+    //     console.error(`Failed to send booking email:`, emailError.message);
+    //   }
+    // }
+
     if (booking.email) {
       try {
-        const templatePath = path.join(__dirname, "../views/emails/bookingConfirmation.ejs");
-
-
-        const htmlContent = await ejs.renderFile(templatePath, {
+        const templatePath = path.join(__dirname, "../views/emails");
+        let templateFile = "";
+        let subject = "";
+        let text = "";
+        const emailData = {
           sitename: "Shantilal’s Foods",
-          fullLogo: "https://booking.shantilalsfoods.com/logo.png", // Replace if different
+          fullLogo: "https://booking.shantilalsfoods.com/logo.png",
           name: booking.name,
           bookingId: booking.id,
           branchName: branch.name,
           bookingDate: new Date(booking.bookingDate).toLocaleDateString(),
-          timeSlot: convertTimeRangeTo12Hour(booking.timeSlot),
-        });
+          timeSlot: formattedTimeSlot,
+        };
 
-        await sendMail(
-          booking.email,
-          `Booking Confirmation - ${booking.id}`,
-          `Hi ${booking.name}, your booking is confirmed.`,
-          htmlContent,
-          true // Log this in your EmailLog
+        if (bookingStatus === "rejected") {
+          templateFile = "bookingRejected.ejs";
+          subject = `Booking Rejected - ${booking.id}`;
+          text = `Hi ${booking.name}, your booking has been rejected.`;
+          emailData.remark = remark;
+        } else if (bookingStatus === "transfer requested") {
+          templateFile = "bookingTransferRequested.ejs";
+          subject = `Booking Transfer Requested - ${booking.id}`;
+          text = `Hi ${booking.name}, your booking transfer has been requested.`;
+          const oldBranch = await Branch.findOne({
+            branchUUID: booking.transferBranchId,
+          });
+          emailData.oldBranchName = oldBranch
+            ? oldBranch.name
+            : "Previous Branch";
+          emailData.newBranchName = branch.name;
+          emailData.oldTimeSlot = convertTimeRangeTo12Hour(slotTimes);
+          emailData.newTimeSlot = formattedTimeSlot;
+          emailData.remark = remark;
+        } else if (isSlotOnlyChange) {
+          templateFile = "slotUpdated.ejs";
+          subject = `Time Slot Updated - ${booking.id}`;
+          text = `Hi ${booking.name}, your time slot has been updated.`;
+          emailData.oldTimeSlot = convertTimeRangeTo12Hour(slotTimes);
+          emailData.newTimeSlot = formattedTimeSlot;
+        } else {
+          templateFile = "bookingConfirmation.ejs";
+          subject = `Booking Confirmation - ${booking.id}`;
+          text = `Hi ${booking.name}, your booking is confirmed.`;
+        }
+
+        const htmlContent = await ejs.renderFile(
+          path.join(templatePath, templateFile),
+          emailData
         );
 
-        console.log(`Booking confirmation email sent to ${booking.email}`);
-      } catch (emailError) {
-        console.error(`Failed to send booking email:`, emailError.message);
+        await sendMail(booking.email, subject, text, htmlContent, true);
+      } catch (err) {
+        console.error("Email send failed:", err.message);
       }
     }
 
