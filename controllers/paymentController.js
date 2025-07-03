@@ -20,6 +20,11 @@ import Branch from "../models/Branch.js";
 import { convertTimeRangeTo12Hour } from "../utils/convertTimeto12HrFormat.js";
 import Slot from "../models/Slot.js";
 import { formatToYMD } from "../utils/formatToYMD.js";
+import path from "path";
+import ejs from "ejs";
+import { fileURLToPath } from "url";
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 // Step A: Create Razorpay Order (Per-Branch)
 export const createOrder = async (req, res) => {
@@ -202,28 +207,94 @@ export const verifyPayment = async (req, res) => {
     }
 
     // Send email (if email present)
-    if (booking.email) {
+    // if (booking.email) {
+    //   try {
+    //     const emailContent = emailTemplates.bookingConfirmation(
+    //       booking.name,
+    //       booking.id,
+    //       branch.name,
+    //       new Date(booking.bookingDate).toLocaleDateString(),
+    //       formattedTimeSlot
+    //     );
+    //     await sendMail(
+    //       booking.email,
+    //       emailContent.subject,
+    //       emailContent.text,
+    //       emailContent.html,
+    //       true
+    //     );
+    //     console.log(`Email sent successfully to ${booking.email}`);
+    //   } catch (emailError) {
+    //     console.error(
+    //       `Failed to send email to ${booking.email}:`,
+    //       emailError.message
+    //     );
+    //   }
+    // }
+
+    if (isValid && booking.email) {
       try {
-        const emailContent = emailTemplates.bookingConfirmation(
-          booking.name,
-          booking.id,
-          branch.name,
-          new Date(booking.bookingDate).toLocaleDateString(),
-          formattedTimeSlot
+        
+        const templatePath = path.join(
+          __dirname,
+          "../views/emails/paymentConfirmation.ejs"
         );
+
+        const formattedTimeSlot = convertTimeRangeTo12Hour(booking.timeSlot);
+        const dueAmount = bookingData.amount - bookingData.paidAmount;
+
+        const emailData = {
+          sitename: "Shantilal’s Foods",
+          fullLogo: "https://booking.shantilalsfoods.com/logo.png",
+          name: booking.name,
+          bookingId: booking.id,
+          branchName: branch.name,
+          bookingDate: new Date(booking.bookingDate).toLocaleDateString(),
+          timeSlot: formattedTimeSlot,
+          amount: bookingData.amount,
+          paidAmount: bookingData.paidAmount,
+          dueAmount: dueAmount,
+          txnId: razorpay_payment_id || null,
+        };
+
+        // Always send payment confirmation
+        const htmlContent = await ejs.renderFile(templatePath, emailData);
+
         await sendMail(
           booking.email,
-          emailContent.subject,
-          emailContent.text,
-          emailContent.html,
+          `Payment Confirmation - ${booking.id}`,
+          `Hi ${booking.name}, your payment has been received.`,
+          htmlContent,
           true
         );
-        console.log(`Email sent successfully to ${booking.email}`);
+        console.log(`📩 Payment confirmation email sent to ${booking.email}`);
+
+        // Additionally send booking confirmation IF booking is offline
+        const isFreshOfflineBooking =
+          !onlySavePayment && bookingData.isOnline === false;
+
+        if (isFreshOfflineBooking) {
+          const bookingHtml = await ejs.renderFile(
+            path.join(__dirname, "../views/emails/bookingConfirmation.ejs"),
+            {
+              ...emailData,
+              subject: `Booking Confirmation - ${booking.id}`,
+              text: `Hi ${booking.name}, your booking is confirmed.`,
+            }
+          );
+
+          await sendMail(
+            booking.email,
+            `Booking Confirmation - ${booking.id}`,
+            `Hi ${booking.name}, your booking is confirmed.`,
+            bookingHtml,
+            true
+          );
+
+          console.log(`📩 Booking confirmation email sent to ${booking.email}`);
+        }
       } catch (emailError) {
-        console.error(
-          `Failed to send email to ${booking.email}:`,
-          emailError.message
-        );
+        console.error(`❌ Email sending error:`, emailError.message);
       }
     }
 
