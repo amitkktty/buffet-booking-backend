@@ -750,7 +750,10 @@ export const bookingConfirmation = async (req, res) => {
     // Bhanwi SMS and Mail ends
     const notification = {
       message: `Booking ${booking.id} has been updated.`,
-      data: booking,
+      data: {
+        booking,
+        paymentHistory: paymentHistories.length > 0 ? paymentHistories[0] : null,
+      }
     };
 
     const removeBookingID = {
