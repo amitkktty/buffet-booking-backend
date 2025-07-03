@@ -562,9 +562,6 @@ export const bookingConfirmation = async (req, res) => {
       });
     }
 
-    const isSlotOnlyChange =
-      transferSlotId && !transferBranchId && bookingStatus === "confirmed";
-
     if (bookingStatus === "transfer requested") {
       if (transferBranchId) {
         booking.transferBranchId = booking.branchUUID;
@@ -747,6 +744,9 @@ export const bookingConfirmation = async (req, res) => {
     //   }
     // }
 
+    const isSlotOnlyChange =
+      transferSlotId && !transferBranchId && bookingStatus === "confirmed";
+
     if (booking.email) {
       try {
         const templatePath = path.join(__dirname, "../views/emails");
@@ -810,8 +810,9 @@ export const bookingConfirmation = async (req, res) => {
       message: `Booking ${booking.id} has been updated.`,
       data: {
         booking,
-        paymentHistory: paymentHistories.length > 0 ? paymentHistories[0] : null,
-      }
+        paymentHistory:
+          paymentHistories.length > 0 ? paymentHistories[0] : null,
+      },
     };
 
     const removeBookingID = {
