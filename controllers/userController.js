@@ -310,10 +310,14 @@ export const getAllUser = async (req, res) => {
   }
 
   try {
-    const users = await User.find(filter)
-      .sort({ createdAt: -1 })
-      .skip((pageNum - 1) * limitNum)
-      .limit(limitNum);
+    let query = User.find(filter).sort({ createdAt: -1 });
+
+if (limitNum > 0) {
+  query = query.skip((pageNum - 1) * limitNum).limit(limitNum);
+}
+
+const users = await query.exec();
+
 
     const totalUsers = await User.countDocuments(filter);
 
