@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <title>Booking Rejected - <%= sitename %></title>
   <style>
-    /* Same styling as confirmation */
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       background-color: #f2f2f2;
@@ -22,7 +21,7 @@
     }
 
     .header {
-      background-color: rgba(221, 78, 66, .25);
+      background-color: #ef4444;
       padding: 20px;
       text-align: center;
     }
@@ -58,16 +57,32 @@
     }
 
     .info-table th {
-      background-color: rgba(221, 78, 66, .1);
-      color: #444;
+      background-color: #ef4444;
+      color: #fff;
+    }
+
+    .btn {
+      display: inline-block;
+      background-color: #ef4444;
+      color: #ffffff;
+      padding: 10px 18px;
+      text-decoration: none;
+      border-radius: 4px;
+      font-weight: bold;
+      margin-top: 10px;
     }
 
     .footer {
-      background-color: rgba(221, 78, 66, .1);
+      background-color: #ef4444;
       padding: 15px;
       text-align: center;
       font-size: 13px;
-      color: #888;
+      color: #fff;
+    }
+
+    .footer a {
+      color: #fff;
+      text-decoration: underline;
     }
   </style>
 </head>
@@ -77,6 +92,7 @@
     <div class="header">
       <img src="<%= fullLogo %>" style="width: 80%; filter: brightness(0) invert(1);" alt="<%= sitename %> Logo" />
     </div>
+
     <div class="content">
       <h2>Hello <%= name %>,</h2>
       <p>We regret to inform you that your booking at <strong><%= branchName %></strong> has been <strong>rejected</strong>.</p>
@@ -109,9 +125,16 @@
       </table>
 
       <p>If you believe this was a mistake or need further assistance, feel free to contact us.</p>
+
+      <!-- Optional: Download Rejection Receipt -->
+      <% if (receiptUrl) { %>
+        <a href="<%= receiptUrl %>" class="btn">Download Rejection Receipt</a>
+      <% } %>
     </div>
 
-    <hr/>
+    <div class="content">
+      <hr style="border: none; border-top: 1px solid #ccc;" />
+    </div>
 
     <div class="footer">
       &copy; <%= new Date().getFullYear() %> <a href="https://booking.shantilalsfoods.com">Shantilal’s Foods</a>. All rights reserved.
