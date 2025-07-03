@@ -915,6 +915,43 @@ export const createPayment = async (req, res) => {
       );
     }
 
+    // ✅ Email logic goes here
+    if (booking.email) {
+      try {
+        const branch = await Branch.findOne({ branchUUID: booking.branchUUID });
+        if (!branch) throw new Error("Branch not found");
+
+        const templatePath = path.join(__dirname, "../views/emails");
+        const templateFile = "bookingConfirmation.ejs";
+        const subject = `Booking Confirmation - ${booking.id}`;
+        const text = `Hi ${booking.name}, your booking is confirmed.`;
+        const formattedTimeSlot = convertTimeRangeTo12Hour(booking.timeSlot);
+
+        const emailData = {
+          sitename: "Shantilal’s Foods",
+          fullLogo: "https://booking.shantilalsfoods.com/logo.png",
+          name: booking.name,
+          bookingId: booking.id,
+          branchName: branch.name,
+          bookingDate: new Date(booking.bookingDate).toLocaleDateString(),
+          timeSlot: formattedTimeSlot,
+        };
+
+        const htmlContent = await ejs.renderFile(
+          path.join(templatePath, templateFile),
+          emailData
+        );
+
+        await sendMail(booking.email, subject, text, htmlContent, true);
+        console.log(`Booking confirmation email sent to ${booking.email}`);
+      } catch (err) {
+        console.error(
+          "Failed to send booking confirmation email:",
+          err.message
+        );
+      }
+    }
+
     await booking.save();
     res.status(201).json({
       success: true,
