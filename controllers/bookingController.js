@@ -1239,72 +1239,101 @@ export const getBookingswithDueAmounts = async (req, res) => {
 
     // Full aggregation pipeline
     const pipeline = [
-      { $match: matchStage },
-      {
-        $lookup: {
-          from: "bookings",
-          localField: "bookingId",
-          foreignField: "id",
-          as: "booking",
-        },
+  // Step 1: Sort to prepare for picking the last payment
+  { $sort: { paymentDate: -1 } },
+
+  // Step 2: Group by bookingId to get the last payment
+  {
+    $group: {
+      _id: "$bookingId",
+      latestPayment: { $first: "$$ROOT" },
+    }
+  },
+
+  // Step 3: Filter only if dueAmount > 0
+  {
+    $match: {
+      "latestPayment.dueAmount": { $gt: 0 },
+    }
+  },
+
+  // Step 4: Lookup booking details
+  {
+    $lookup: {
+      from: "bookings",
+      localField: "_id",
+      foreignField: "id",
+      as: "booking",
+    }
+  },
+  { $unwind: "$booking" },
+
+  // Step 5: Optional match booking filters based on role
+  {
+    $match: {
+      "booking.bookingStatus": { $ne: "rejected" },
+      ...(bookingMatchStage ? bookingMatchStage.$match : {}),
+      ...searchRegex,
+    }
+  },
+
+  // Step 6: Lookup all payments (if needed)
+  {
+    $lookup: {
+      from: "paymenthistories",
+      localField: "_id",
+      foreignField: "bookingId",
+      as: "allPayments",
+    }
+  },
+
+  // Step 7: Shape the final data
+  {
+    $project: {
+      _id: 0,
+      bookingId: "$_id",
+      amount: "$latestPayment.amount",
+      paidAmount: "$latestPayment.paidAmount",
+      dueAmount: "$latestPayment.dueAmount",
+      status: "$latestPayment.status",
+      paymentDate: "$latestPayment.paymentDate",
+      booking: {
+        id: "$booking.id",
+        name: "$booking.name",
+        phone: "$booking.phone",
+        userId: "$booking.userId",
+        branchUUID: "$booking.branchUUID",
+        bookingDate: "$booking.bookingDate",
+        bookingStatus: "$booking.bookingStatus",
+        location: "$booking.location",
+        bookingPurpose: "$booking.bookingPurpose",
+        adult: "$booking.adult",
+        child: "$booking.child",
+        isOnline: "$booking.isOnline",
       },
-      { $unwind: "$booking" },
-      {
-        $match: {
-          "booking.bookingStatus": { $ne: "rejected" },
-          ...(bookingMatchStage ? bookingMatchStage.$match : {}),
-          ...searchRegex,
-        },
-      },
-      {
-        $lookup: {
-          from: "paymenthistories",
-          localField: "bookingId",
-          foreignField: "bookingId",
-          as: "allPayments",
-        },
-      },
-      {
-        $project: {
-          _id: 0,
-          bookingId: 1,
-          amount: 1,
-          paidAmount: 1,
-          dueAmount: 1,
-          status: 1,
-          paymentDate: 1,
-          booking: {
-            id: 1,
-            name: 1,
-            phone: 1,
-            userId: 1,
-            branchUUID: 1,
-            bookingDate: 1,
-            bookingStatus: 1,
-            location: 1,
-            bookingPurpose: 1,
-            adult: 1,
-            child: 1,
-            isOnline: 1,
-          },
-          allPayments: 1,
-        },
-      },
-      { $sort: { paymentDate: -1 } },
-      {
-        $facet: {
-          metadata: [{ $count: "total" }],
-          data: dataStages,
-        },
-      },
-      {
-        $addFields: {
-          totalItems: {
-            $ifNull: [{ $arrayElemAt: ["$metadata.total", 0] }, 0],
-          },
-        },
-      },
-    ];
+      allPayments: 1,
+    }
+  },
+
+  // Step 8: Sort again by recent payment
+  { $sort: { paymentDate: -1 } },
+
+  // Step 9: Pagination using $facet
+  {
+    $facet: {
+      metadata: [{ $count: "total" }],
+      data: dataStages,
+    }
+  },
+  {
+    $addFields: {
+      totalItems: {
+        $ifNull: [{ $arrayElemAt: ["$metadata.total", 0] }, 0],
+      }
+    }
+  }
+];
+
 
     const result = await PaymentHistory.aggregate(pipeline);
 
