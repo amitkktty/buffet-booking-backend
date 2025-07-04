@@ -754,7 +754,6 @@ export const bookingConfirmation = async (req, res) => {
     // }
     if (
       booking.bookingStatus === "confirmed" &&
-      booking.isOnline &&
       booking.phone
     ) {
       try {
@@ -779,8 +778,8 @@ export const bookingConfirmation = async (req, res) => {
       }
     }
 
-    const isSlotOnlyChange =
-      transferSlotId && !transferBranchId && bookingStatus === "confirmed";
+  
+    const isSlotOnlyChange = transferSlotId && !transferBranchId;
 
     if (booking.email) {
       try {
