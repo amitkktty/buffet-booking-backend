@@ -175,7 +175,33 @@ export const verifyPayment = async (req, res) => {
     }
 
     // Send SMS (if valid payment)
-    if (isValid) {
+    // if (isValid) {
+    //   const formattedTimeSlot = convertTimeRangeTo12Hour(booking.timeSlot);
+    //   try {
+    //     const smsMessage = smsTemplates.bookingConfirmation(
+    //       branch.name,
+    //       booking.adult + (booking.child || 0),
+    //       new Date(booking.bookingDate).toLocaleDateString("en-GB"),
+    //       formattedTimeSlot,
+    //       branch.contact
+    //     );
+    //     const smsResult = await sendSMS(booking.phone, smsMessage, true);
+    //     if (!smsResult) {
+    //       console.error(`SMS sending failed for payment ${paymentRecord.id}`);
+    //     }
+    //   } catch (smsError) {
+    //     console.error(
+    //       `Error in SMS sending process for payment ${paymentRecord.id}:`,
+    //       smsError.message
+    //     );
+    //   }
+    // }
+
+    // Send SMS only if booking is confirmed (i.e., offline booking after valid payment)
+    const isFreshOfflineBooking =
+      isValid && !onlySavePayment && bookingData.isOnline === false;
+
+    if (isFreshOfflineBooking) {
       const formattedTimeSlot = convertTimeRangeTo12Hour(booking.timeSlot);
       try {
         const smsMessage = smsTemplates.bookingConfirmation(
@@ -187,11 +213,11 @@ export const verifyPayment = async (req, res) => {
         );
         const smsResult = await sendSMS(booking.phone, smsMessage, true);
         if (!smsResult) {
-          console.error(`SMS sending failed for payment ${paymentRecord.id}`);
+          console.error(` SMS sending failed for payment ${paymentRecord.id}`);
         }
       } catch (smsError) {
         console.error(
-          `Error in SMS sending process for payment ${paymentRecord.id}:`,
+          ` SMS sending error for booking ${booking.id}:`,
           smsError.message
         );
       }
@@ -239,7 +265,9 @@ export const verifyPayment = async (req, res) => {
           name: booking.name,
           bookingId: booking.id,
           branchName: branch.name,
-          bookingDate: new Date(booking.bookingDate).toLocaleDateString("en-GB"),
+          bookingDate: new Date(booking.bookingDate).toLocaleDateString(
+            "en-GB"
+          ),
           timeSlot: formattedTimeSlot,
           amount: bookingData.amount,
           paidAmount: bookingData.paidAmount,

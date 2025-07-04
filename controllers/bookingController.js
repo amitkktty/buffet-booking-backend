@@ -679,26 +679,26 @@ export const bookingConfirmation = async (req, res) => {
 
     const formattedTimeSlot = convertTimeRangeTo12Hour(booking.timeSlot);
 
-    try {
-      const smsMessage = smsTemplates.bookingConfirmation(
-        branch.name,
-        booking.adult + (booking.child || 0),
-        new Date(booking.bookingDate).toLocaleDateString("en-GB"),
-        formattedTimeSlot,
-        branch.contact
-      );
-      const smsResult = await sendSMS(booking.phone, smsMessage, true);
-      if (smsResult === false) {
-        console.error(`SMS sending failed for booking ${booking.id}`);
-      } else {
-        console.log(`SMS sent successfully for booking ${booking.id}`);
-      }
-    } catch (smsError) {
-      console.error(
-        `Error in SMS sending process for booking ${booking.id}:`,
-        smsError.message
-      );
-    }
+    // try {
+    //   const smsMessage = smsTemplates.bookingConfirmation(
+    //     branch.name,
+    //     booking.adult + (booking.child || 0),
+    //     new Date(booking.bookingDate).toLocaleDateString("en-GB"),
+    //     formattedTimeSlot,
+    //     branch.contact
+    //   );
+    //   const smsResult = await sendSMS(booking.phone, smsMessage, true);
+    //   if (smsResult === false) {
+    //     console.error(`SMS sending failed for booking ${booking.id}`);
+    //   } else {
+    //     console.log(`SMS sent successfully for booking ${booking.id}`);
+    //   }
+    // } catch (smsError) {
+    //   console.error(
+    //     `Error in SMS sending process for booking ${booking.id}:`,
+    //     smsError.message
+    //   );
+    // }
 
     // if (booking.email) {
     //   try {
@@ -752,6 +752,28 @@ export const bookingConfirmation = async (req, res) => {
     //     console.error(`Failed to send booking email:`, emailError.message);
     //   }
     // }
+    if (bookingStatus === "confirmed") {
+      try {
+        const smsMessage = smsTemplates.bookingConfirmation(
+          branch.name,
+          booking.adult + (booking.child || 0),
+          new Date(booking.bookingDate).toLocaleDateString("en-GB"),
+          formattedTimeSlot,
+          branch.contact
+        );
+        const smsResult = await sendSMS(booking.phone, smsMessage, true);
+        if (smsResult === false) {
+          console.error(`SMS sending failed for booking ${booking.id}`);
+        } else {
+          console.log(`SMS sent successfully for booking ${booking.id}`);
+        }
+      } catch (smsError) {
+        console.error(
+          `Error in SMS sending process for booking ${booking.id}:`,
+          smsError.message
+        );
+      }
+    }
 
     const isSlotOnlyChange =
       transferSlotId && !transferBranchId && bookingStatus === "confirmed";
