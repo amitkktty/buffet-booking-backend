@@ -752,7 +752,11 @@ export const bookingConfirmation = async (req, res) => {
     //     console.error(`Failed to send booking email:`, emailError.message);
     //   }
     // }
-    if (bookingStatus === "confirmed") {
+    if (
+      booking.bookingStatus === "confirmed" &&
+      booking.isOnline &&
+      booking.phone
+    ) {
       try {
         const smsMessage = smsTemplates.bookingConfirmation(
           branch.name,
