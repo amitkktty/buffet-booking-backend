@@ -752,10 +752,7 @@ export const bookingConfirmation = async (req, res) => {
     //     console.error(`Failed to send booking email:`, emailError.message);
     //   }
     // }
-    if (
-      booking.bookingStatus === "confirmed" &&
-      booking.phone
-    ) {
+    if (booking.bookingStatus === "confirmed" && booking.phone) {
       try {
         const smsMessage = smsTemplates.bookingConfirmation(
           branch.name,
@@ -778,7 +775,6 @@ export const bookingConfirmation = async (req, res) => {
       }
     }
 
-  
     const isSlotOnlyChange = transferSlotId && !transferBranchId;
 
     if (booking.email) {
@@ -1239,101 +1235,100 @@ export const getBookingswithDueAmounts = async (req, res) => {
 
     // Full aggregation pipeline
     const pipeline = [
-  // Step 1: Sort to prepare for picking the last payment
-  { $sort: { paymentDate: -1 } },
+      // Step 1: Sort to prepare for picking the last payment
+      { $sort: { paymentDate: -1 } },
 
-  // Step 2: Group by bookingId to get the last payment
-  {
-    $group: {
-      _id: "$bookingId",
-      latestPayment: { $first: "$$ROOT" },
-    }
-  },
-
-  // Step 3: Filter only if dueAmount > 0
-  {
-    $match: {
-      "latestPayment.dueAmount": { $gt: 0 },
-    }
-  },
-
-  // Step 4: Lookup booking details
-  {
-    $lookup: {
-      from: "bookings",
-      localField: "_id",
-      foreignField: "id",
-      as: "booking",
-    }
-  },
-  { $unwind: "$booking" },
-
-  // Step 5: Optional match booking filters based on role
-  {
-    $match: {
-      "booking.bookingStatus": { $ne: "rejected" },
-      ...(bookingMatchStage ? bookingMatchStage.$match : {}),
-      ...searchRegex,
-    }
-  },
-
-  // Step 6: Lookup all payments (if needed)
-  {
-    $lookup: {
-      from: "paymenthistories",
-      localField: "_id",
-      foreignField: "bookingId",
-      as: "allPayments",
-    }
-  },
-
-  // Step 7: Shape the final data
-  {
-    $project: {
-      _id: 0,
-      bookingId: "$_id",
-      amount: "$latestPayment.amount",
-      paidAmount: "$latestPayment.paidAmount",
-      dueAmount: "$latestPayment.dueAmount",
-      status: "$latestPayment.status",
-      paymentDate: "$latestPayment.paymentDate",
-      booking: {
-        id: "$booking.id",
-        name: "$booking.name",
-        phone: "$booking.phone",
-        userId: "$booking.userId",
-        branchUUID: "$booking.branchUUID",
-        bookingDate: "$booking.bookingDate",
-        bookingStatus: "$booking.bookingStatus",
-        location: "$booking.location",
-        bookingPurpose: "$booking.bookingPurpose",
-        adult: "$booking.adult",
-        child: "$booking.child",
-        isOnline: "$booking.isOnline",
+      // Step 2: Group by bookingId to get the last payment
+      {
+        $group: {
+          _id: "$bookingId",
+          latestPayment: { $first: "$$ROOT" },
+        },
       },
-      allPayments: 1,
-    }
-  },
 
-  // Step 8: Sort again by recent payment
-  { $sort: { paymentDate: -1 } },
+      // Step 3: Filter only if dueAmount > 0
+      {
+        $match: {
+          "latestPayment.dueAmount": { $gt: 0 },
+        },
+      },
 
-  // Step 9: Pagination using $facet
-  {
-    $facet: {
-      metadata: [{ $count: "total" }],
-      data: dataStages,
-    }
-  },
-  {
-    $addFields: {
-      totalItems: {
-        $ifNull: [{ $arrayElemAt: ["$metadata.total", 0] }, 0],
-      }
-    }
-  }
-];
+      // Step 4: Lookup booking details
+      {
+        $lookup: {
+          from: "bookings",
+          localField: "_id",
+          foreignField: "id",
+          as: "booking",
+        },
+      },
+      { $unwind: "$booking" },
 
+      // Step 5: Optional match booking filters based on role
+      {
+        $match: {
+          "booking.bookingStatus": { $ne: "rejected" },
+          ...(bookingMatchStage ? bookingMatchStage.$match : {}),
+          ...searchRegex,
+        },
+      },
+
+      // Step 6: Lookup all payments (if needed)
+      {
+        $lookup: {
+          from: "paymenthistories",
+          localField: "_id",
+          foreignField: "bookingId",
+          as: "allPayments",
+        },
+      },
+
+      // Step 7: Shape the final data
+      {
+        $project: {
+          _id: 0,
+          bookingId: "$_id",
+          amount: "$latestPayment.amount",
+          paidAmount: "$latestPayment.paidAmount",
+          dueAmount: "$latestPayment.dueAmount",
+          status: "$latestPayment.status",
+          paymentDate: "$latestPayment.paymentDate",
+          booking: {
+            id: "$booking.id",
+            name: "$booking.name",
+            phone: "$booking.phone",
+            userId: "$booking.userId",
+            branchUUID: "$booking.branchUUID",
+            bookingDate: "$booking.bookingDate",
+            bookingStatus: "$booking.bookingStatus",
+            location: "$booking.location",
+            bookingPurpose: "$booking.bookingPurpose",
+            adult: "$booking.adult",
+            child: "$booking.child",
+            isOnline: "$booking.isOnline",
+          },
+          allPayments: 1,
+        },
+      },
+
+      // Step 8: Sort again by recent payment
+      { $sort: { paymentDate: -1 } },
+
+      // Step 9: Pagination using $facet
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          data: dataStages,
+        },
+      },
+      {
+        $addFields: {
+          totalItems: {
+            $ifNull: [{ $arrayElemAt: ["$metadata.total", 0] }, 0],
+          },
+        },
+      },
+    ];
 
     const result = await PaymentHistory.aggregate(pipeline);
 
@@ -1357,3 +1352,152 @@ export const getBookingswithDueAmounts = async (req, res) => {
     });
   }
 };
+
+// GET /api/bookings/transferred
+export const getTransferredBookings = async (req, res) => {
+  const user = req.user;
+
+  try {
+    const {
+      search,
+      bookingStatus,
+      year,
+      startDate,
+      endDate,
+      limit = 20,
+      page = 1,
+      bookingMode,
+      branchUUID,
+    } = req.query;
+
+    const filter = {
+      transferBranchId: { $ne: "" }, // Only transferred bookings
+    };
+
+    // Branch user restriction
+    if (user.role !== "admin") {
+      if (!user.id) {
+        return res.status(400).json({
+          message: "Branch UUID is required for branch users.",
+        });
+      }
+      filter.transferBranchId = user.id;
+    }
+
+    // Allow admin to filter by transferBranchId (branchUUID)
+    if (user.role === "admin" && branchUUID) {
+      filter.transferBranchId = branchUUID;
+    }
+
+    // Booking status filter
+    if (bookingStatus) {
+      filter.bookingStatus = bookingStatus;
+    }
+
+    // Booking mode filter
+    if (bookingMode === "online") {
+      filter.isOnline = true;
+    } else if (bookingMode === "offline") {
+      filter.isOnline = false;
+    }
+
+    // Date filters
+    if (startDate && endDate) {
+      const from = new Date(`${startDate}T00:00:00.000Z`);
+      const to = new Date(`${endDate}T23:59:59.999Z`);
+      filter.bookingDate = { $gte: from, $lte: to };
+    } else if (year) {
+      const y = parseInt(year);
+      if (!isNaN(y)) {
+        const from = new Date(`${y}-01-01T00:00:00.000Z`);
+        const to = new Date(`${y}-12-31T23:59:59.999Z`);
+        filter.bookingDate = { $gte: from, $lte: to };
+      }
+    }
+
+    // Text search
+    if (search) {
+      const regex = new RegExp(search, "i");
+      filter.$or = [
+        { name: regex },
+        { phone: regex },
+        { email: regex },
+        { id: regex },
+      ];
+    }
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const limitNum = parseInt(limit);
+
+    // Total (unfiltered) transferred bookings
+    const totalCount = await Booking.countDocuments({
+      transferBranchId: { $ne: "" },
+      ...(user.role !== "admin" && { transferBranchId: user.id }),
+    });
+
+    // Filtered count
+    const filteredCount = await Booking.countDocuments(filter);
+
+    // Fetch bookings
+    const transferredBookings = await Booking.find(filter)
+      .sort({ bookingDate: -1 })
+      .skip(skip)
+      .limit(limitNum)
+      .lean();
+
+    // Get involved branches
+    const involvedBranchUUIDs = [
+      ...new Set([
+        ...transferredBookings.map((b) => b.transferBranchId),
+        ...transferredBookings.map((b) => b.branchUUID),
+      ]),
+    ];
+
+    const involvedBranches = await Branch.find({
+      branchUUID: { $in: involvedBranchUUIDs },
+    }).lean();
+
+    const branchMap = {};
+    involvedBranches.forEach((branch) => {
+      branchMap[branch.branchUUID] = branch.name;
+    });
+
+    const results = transferredBookings.map((booking) => ({
+      bookingId: booking.id,
+      customerName: booking.name,
+      phone: booking.phone,
+      email: booking.email,
+      fromBranchUUID: booking.transferBranchId,
+      fromBranchName: branchMap[booking.transferBranchId] || "Unknown",
+      toBranchUUID: booking.branchUUID,
+      toBranchName: branchMap[booking.branchUUID] || "Unknown",
+      bookingStatus: booking.bookingStatus,
+      transferRemark: booking.remark,
+      bookingDate: booking.bookingDate,
+      timeSlot: booking.timeSlot,
+      isOnline: booking.isOnline,
+    }));
+
+    res.status(200).json({
+      status: "success",
+      message: "Transferred bookings fetched successfully",
+      data: results,
+      pagination: {
+        total: totalCount,
+        filtered: filteredCount,
+        page: parseInt(page),
+        limit: limitNum,
+        totalPages: Math.ceil(filteredCount / limitNum),
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      status: "error",
+      message: "Failed to fetch transferred bookings",
+      error: error.message,
+    });
+  }
+};
+
+
+

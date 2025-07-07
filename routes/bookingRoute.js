@@ -13,6 +13,7 @@ import {
   createPayment,
   getAllPendingBooking,
   getBookingswithDueAmounts,
+  getTransferredBookings,
 } from "../controllers/bookingController.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorize } from "../middleware/authorize.js";
@@ -59,5 +60,5 @@ router.post(
 router.post("/payment/create/:bookingId", createPayment);
 router.post("/payments/:bookingId", authenticate, addDuePaymentByBookingId);
 
-
+router.get("/bookings/transferred", authenticate,authorize(["admin","branch"]), getTransferredBookings);
 export default router;
