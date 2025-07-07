@@ -9,6 +9,7 @@ import {
     getAllUser, 
     getAllUserById,
     getprofile,
+    changePassword,
   
     
 } from "../controllers/userController.js";
@@ -25,6 +26,8 @@ router.post("/register", authenticate, registerUser);
 router.post("/login", authenticate, loginUser);
 
 router.post("/forgot-password", authenticate, forgotPassword);
+router.post("/profile/change-password", authenticate, authorize(["admin","branch","user"]),changePassword);
+
 router.get("/get-user", authenticate, authorize(["admin", "branch"]), getUserByBranchId);
 router.put("/update/:id", authenticate, userProfilePhoto.single('profilePhoto'), updateUser);
 router.get("/profile/:id", authenticate, getprofile);

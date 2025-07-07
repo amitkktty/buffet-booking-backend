@@ -17,7 +17,7 @@ const setCookies = (res, token) => {
     sameSite: isProduction ? "None" : "Lax",
     maxAge: 2 * 60 * 24 * 60 * 1000,
   });
-};                                                                                              
+};
 
 export const registerUser = async (req, res) => {
   try {
@@ -56,8 +56,6 @@ export const registerUser = async (req, res) => {
       .json({ message: "User Not Registered", error: error.message });
   }
 };
-
-
 
 export const getLoginData = async (phone) => {
   const user = await User.findOne({ phone });
@@ -288,8 +286,6 @@ export const getAllUser = async (req, res) => {
       { name: { $regex: search, $options: "i" } },
       { email: { $regex: search, $options: "i" } },
       { phone: { $regex: search, $options: "i" } },
-
-
     ];
     isFilterApplied = true;
   }
@@ -312,12 +308,11 @@ export const getAllUser = async (req, res) => {
   try {
     let query = User.find(filter).sort({ createdAt: -1 });
 
-if (limitNum > 0) {
-  query = query.skip((pageNum - 1) * limitNum).limit(limitNum);
-}
+    if (limitNum > 0) {
+      query = query.skip((pageNum - 1) * limitNum).limit(limitNum);
+    }
 
-const users = await query.exec();
-
+    const users = await query.exec();
 
     const totalUsers = await User.countDocuments(filter);
 
@@ -406,5 +401,88 @@ export const getUserByBranchId = async (req, res) => {
     res
       .status(500)
       .json({ message: "booking unable to fetched", error: error.message });
+  }
+};
+
+export const changePassword = async (req, res) => {
+  const { targetId, targetType, oldPassword, newPassword } = req.body;
+  const requester = req.user; // { role: "user" | "branch" | "admin", id: "..." }
+
+  const isAdmin = requester.role === "admin";
+
+  // Normalize admin to user type since it's stored in User model
+  const isUserTarget = targetType === "user" || targetType === "admin";
+  const isBranchTarget = targetType === "branch";
+
+  const Model = isUserTarget ? User : isBranchTarget ? Branch : null;
+
+  if (!Model) {
+    return res.status(400).json({ message: "Invalid targetType" });
+  }
+
+  let actualTargetId;
+
+  if (isAdmin) {
+    const isSelf = !targetId || requester.id === targetId;
+    actualTargetId = isSelf ? requester.id : targetId;
+  } else {
+    // Users/branches can only change their own password
+    const isMatchingRole =
+      (isUserTarget && requester.role === "user") ||
+      (isBranchTarget && requester.role === "branch");
+
+    if (!isMatchingRole) {
+      return res.status(403).json({
+        message: "Unauthorized to change this type's password",
+      });
+    }
+
+    actualTargetId = requester.id;
+  }
+
+  // Define the query field depending on the model
+  const query = isUserTarget
+    ? { id: actualTargetId }
+    : { branchUUID: actualTargetId };
+
+  console.log("Querying Model:", Model.modelName);
+  console.log("Using query:", query);
+
+  try {
+    const target = await Model.findOne(query);
+    if (!target) {
+      return res.status(404).json({ message: "Target not found" });
+    }
+
+     const isSelfUpdate = requester.id === actualTargetId;
+    
+    // Self-updates require old password check
+    if (isSelfUpdate) {
+      if (!oldPassword) {
+        return res.status(400).json({ message: "Old password is required" });
+      }
+
+      const isMatch = await bcrypt.compare(oldPassword, target.password);
+      if (!isMatch) {
+        return res.status(400).json({ message: "Old password is incorrect" });
+      }
+    }
+
+    // Set new password
+    if (isUserTarget) {
+      // Manually hash new password (User schema does not auto-hash)
+      const salt = await bcrypt.genSalt(10);
+      target.password = await bcrypt.hash(newPassword, salt);
+    } else {
+      // Branch schema auto-hashes
+      target.password = newPassword;
+    }
+
+    await target.save();
+
+    return res.status(200).json({ message: "Password updated successfully" });
+  } catch (error) {
+    console.error("Password change error:", error);
+    return res.status(500).json({ message: "Server error" });
   }
 };
