@@ -22,8 +22,8 @@ const router = express.Router();
 const userProfilePhoto = upload('user');
 
 
-router.post("/register", authenticate, registerUser);
-router.post("/login", authenticate, loginUser);
+router.post("/register", registerUser);
+router.post("/login", loginUser);
 
 router.post("/forgot-password", authenticate, forgotPassword);
 router.post("/profile/change-password", authenticate, authorize(["admin","branch","user"]),changePassword);

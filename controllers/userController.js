@@ -155,7 +155,7 @@ export const getprofile = async (req, res) => {
   try {
     let user = await User.findOne({ id });
     if (user) {
-      res.status(200).json({
+      return res.status(200).json({
         message: "User Profile details",
         data: {
           id: user.id,
@@ -177,7 +177,7 @@ export const getprofile = async (req, res) => {
 
     let branch = await Branch.findOne({ branchUUID: id });
     if (branch) {
-      res.status(200).json({
+      return res.status(200).json({
         message: "Branch Profile details",
         data: {
           id: branch.branchUUID,
@@ -200,9 +200,9 @@ export const getprofile = async (req, res) => {
       });
     }
 
-    res.status(404).json({ message: "Profile not found" });
+    return res.status(404).json({ message: "Profile not found" });
   } catch (error) {
-    res.status(500).json({ message: "Server error" });
+    return res.status(500).json({ message: "Server error" });
   }
 };
 
@@ -386,8 +386,8 @@ export const getUserByBranchId = async (req, res) => {
       }
     }
     if (startDate && endDate) {
-      const start = new Date(`${startDate} 00:00:00`);
-      const end = new Date(`${endDate} 23:59:59`);
+      const start = new Date(`${startDate}T00:00:00`);
+      const end = new Date(`${endDate}T23:59:59`);
       filter.bookDate = { $gte: start, $lte: end };
     }
 

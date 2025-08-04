@@ -17,7 +17,7 @@ import slotRoutes from "./routes/slot.route.js";
 import dashboardRoute from "./routes/dashboardRoutes.js";
 import { initSocket } from "./middleware/sockets.js";
 import otpRoutes from "./routes/otpVerificationRoutes.js";
-import "./scheduler/retryScheduler.js";
+//import "./scheduler/retryScheduler.js";
 import priceRoutes from "./routes/priceRoute.js";
 import testRoute from "./routes/testRoute.js"; 
 import ticketRoutes from "./routes/ticket.route.js"
